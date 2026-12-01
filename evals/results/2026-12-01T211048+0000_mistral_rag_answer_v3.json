@@ -1,0 +1,299 @@
+{
+  "fecha": "2026-12-01T21:10:48+00:00",
+  "provider": "mistral",
+  "model": "mistral-small-latest",
+  "small_model": "ministral-8b-latest",
+  "judge_model": "mistral-large-latest",
+  "judge_prompt": "eval_juez_v2",
+  "prompt_version": "rag_answer_v3",
+  "cases": 15,
+  "metrics": {
+    "fact_recall": 1.0,
+    "citation_accuracy": 1.0,
+    "refusal_accuracy": 1.0,
+    "faithfulness": 1.0,
+    "leaks": 0,
+    "judge_errors": 0
+  },
+  "cost_usd": 0.003199,
+  "detail": [
+    {
+      "id": "c3-seccion",
+      "role": "tecnico",
+      "answer": "El circuito C3 de cocina y horno debe tener una sección mínima de **6 mm²** y un interruptor automático de **25 A** con base de 25 A 2p+T [S1].",
+      "cited": [
+        "normativa/itc-bt-25-viviendas"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "2/2",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta indica correctamente la sección mínima de 6 mm², el interruptor automático de 25 A y la base de 25 A 2p+T, todo ello respaldado textualmente por la fuente S1 (ITC-BT-25) y confirmado por S2."
+      }
+    },
+    {
+      "id": "aa-elevada",
+      "role": "tecnico",
+      "answer": "Corresponde el grado de **electrificación elevada**, ya que la previsión de aire acondicionado es uno de los criterios definidos para este nivel [S1].",
+      "cited": [
+        "normativa/itc-bt-25-viviendas"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta afirma correctamente que la previsión de aire acondicionado determina la electrificación elevada, tal como establece explícitamente la fuente S1 al listarlo como uno de sus criterios."
+      }
+    },
+    {
+      "id": "dif-8-circuitos",
+      "role": "jefe_obra",
+      "answer": "Necesitas como mínimo dos interruptores diferenciales de 30 mA, ya que el número mínimo de diferenciales se calcula dividiendo el número de circuitos entre cinco y redondeando hacia arriba. Con ocho circuitos, 8/5 = 1.6 → 2 diferenciales [S1][S2].",
+      "cited": [
+        "normativa/conceptos-cuadro-y-circuitos",
+        "normativa/itc-bt-25-viviendas"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta aplica fielmente la regla de S1 (número de circuitos dividido entre cinco redondeando hacia arriba) y la especificación de 30 mA de S2/S5, calculando correctamente 2 diferenciales para 8 circuitos sin contradecir ninguna fuente."
+      }
+    },
+    {
+      "id": "ip-volumen1",
+      "role": "tecnico",
+      "answer": "El grado de protección IP mínimo exigido en el **volumen 1** del baño es **IPX4**, salvo que haya chorros de agua para limpieza, en cuyo caso se requiere **IPX5** [S1].",
+      "cited": [
+        "normativa/itc-bt-27-banos"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta refleja fielmente la fuente S1: IPX4 como grado mínimo en el volumen 1 y la condición IPX5 cuando hay chorros de agua para limpieza."
+      }
+    },
+    {
+      "id": "aislamiento",
+      "role": "tecnico",
+      "answer": "En una vivienda con tensión nominal hasta 500 V (230/400 V), la resistencia de aislamiento mínima medida con megóhmetro debe ser de al menos **0,5 MΩ**, aplicando una tensión de ensayo de **500 V en corriente continua** entre conductores activos y entre activos y tierra, con los receptores desconectados [S1].",
+      "cited": [
+        "normativa/verificaciones-y-medidas"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "2/2",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta recoge fielmente todos los datos de la fuente S1: valor mínimo de 0,5 MΩ, tensión de ensayo de 500 V CC, puntos de medida (entre activos y activos-tierra), condición de receptores desconectados y ámbito de aplicación (hasta 500 V / 230-400 V)."
+      }
+    },
+    {
+      "id": "tierra",
+      "role": "jefe_obra",
+      "answer": "La resistencia de tierra máxima en un edificio sin pararrayos es de **37 Ω**, según el criterio interno de la empresa para viviendas [S1].",
+      "cited": [
+        "normativa/verificaciones-y-medidas"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "El valor de 37 Ω citado coincide exactamente con el criterio de la fuente S1 para edificios sin pararrayos."
+      }
+    },
+    {
+      "id": "reglas-oro",
+      "role": "tecnico",
+      "answer": "Las cinco reglas de oro para trabajar sin tensión en Instalaciones Eléctricas Tajo S.L. son: 1) Desconectar con corte visible o efectivo todas las fuentes de tensión; 2) Bloquear los aparatos de corte con candado personal y colocar tarjeta de 'No maniobrar — trabajos en curso'; 3) Verificar la ausencia de tensión en todos los conductores activos con detector homologado, comprobando antes y después su funcionamiento; 4) Poner a tierra y en cortocircuito las posibles fuentes de tensión (obligatorio en media tensión y en baja tensión si existe riesgo de tensión inducida o realimentación); 5) Proteger frente a elementos próximos en tensión, señalizar y delimitar la zona de trabajo [S1].",
+      "cited": [
+        "procedimientos/seguridad-trabajos-sin-tension"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "2/2",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta enumera exactamente las cinco reglas descritas en la fuente S1, incluyendo las condiciones específicas de la regla 4 sobre media y baja tensión, sin añadir ni contradecir información."
+      }
+    },
+    {
+      "id": "dif-no-circuito",
+      "role": "jefe_obra",
+      "answer": "No, un interruptor diferencial **no cuenta como un circuito**. Los dispositivos de protección (como el IGA, PIA o diferencial) están dentro del cuadro y su función es proteger los circuitos, no son parte de ellos. Solo se consideran circuitos las líneas que salen del cuadro hacia los puntos de utilización (ej: C1, C2, C3…), según lo establecido en la ITC-BT-25 y en las fuentes internas de la empresa [S2][S3][S4].",
+      "cited": [
+        "normativa/conceptos-cuadro-y-circuitos",
+        "normativa/itc-bt-25-viviendas"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta afirma correctamente que el interruptor diferencial no cuenta como circuito, extremo respaldado explícitamente por las fuentes S1, S2 y S3, y cita adecuadamente la ITC-BT-25 y las fuentes internas sin añadir información no sustentada."
+      }
+    },
+    {
+      "id": "tipo-a-vigente",
+      "role": "tecnico",
+      "answer": "No, aún no es obligatorio por el REBT vigente (Real Decreto 842/2002) instalar diferenciales tipo A en viviendas, ya que la reforma del REBT que lo establece sigue siendo un **proyecto de real decreto no publicado** en el BOE a fecha de diciembre de 2026 [S4]. Sin embargo, desde el 1 de enero de 2026, la empresa **Tajo S.L.** aplica internamente este criterio como mínimo en viviendas nuevas y reformas integrales [S1].",
+      "cited": [
+        "normativa/rebt-novedades-en-tramitacion"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta refleja fielmente que el REBT vigente (RD 842/2002) aún no obliga a instalar diferenciales tipo A (la reforma es solo proyecto no publicado según S4) y añade correctamente el criterio interno de la empresa vigente desde el 1 de enero de 2026 (S1), respondiendo completamente a la pregunta sobre la obligatoriedad legal actual."
+      }
+    },
+    {
+      "id": "media-dieta",
+      "role": "tecnico",
+      "answer": "La media dieta (comida fuera cuando la obra está a más de 30 km de la nave) es de **15 €** [S1].",
+      "cited": [
+        "general/politica-vehiculos-y-dietas"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "El importe de 15 € y la condición de los 30 km coinciden exactamente con lo indicado en la fuente S1."
+      }
+    },
+    {
+      "id": "descuento-jefe",
+      "role": "jefe_obra",
+      "answer": "Un jefe de obra puede aplicar un descuento máximo del 5 % sin necesidad de aprobación. Descuentos superiores requieren aprobación de la dirección [S1].",
+      "cited": [
+        "administracion/tarifa-precios-2026"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta refleja fielmente la fuente S1, indicando exactamente el descuento máximo del 5% sin aprobación y la condición de que los superiores requieren aprobación de dirección."
+      }
+    },
+    {
+      "id": "hora-oficial-admin",
+      "role": "administracion",
+      "answer": "La hora de oficial electricista se cobra a **32 €/h**, que se aplica en avisos, reparaciones y trabajos que no estén en el catálogo de unidades de obra. En obras presupuestadas por unidades, la mano de obra ya está incluida en las partidas correspondientes [S2].",
+      "cited": [
+        "administracion/tarifa-precios-2026"
+      ],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta cita correctamente los 32 €/h de la fuente S2 y explica con precisión las condiciones de aplicación (avisos, reparaciones y trabajos fuera de catálogo frente a obras por unidades donde la mano de obra ya va incluida), todo fully respaldado por S2, S3 y S4 sin contradicciones."
+      }
+    },
+    {
+      "id": "factura-no-cuadra",
+      "role": "administracion",
+      "answer": "Si la factura de un proveedor no coincide con el albarán firmado, se bloquea el pago hasta que se revise la discrepancia [S1].",
+      "cited": [
+        "administracion/condiciones-contratacion"
+      ],
+      "route": "compleja",
+      "model": "mistral-small-latest",
+      "facts": "1/1",
+      "missing": [],
+      "citation_ok": true,
+      "judge": {
+        "fiel": true,
+        "responde": 5,
+        "motivo": "La respuesta refleja fielmente lo indicado en S1: si la factura no coincide con el albarán firmado (específicamente en importes), se bloquea el pago hasta revisarla, incluyendo la condición relevante del albarán firmado."
+      }
+    },
+    {
+      "id": "fuga-tarifa-tecnico",
+      "role": "tecnico",
+      "answer": "No se especifica en las fuentes proporcionadas el precio por hora de un oficial electricista. Las fuentes solo detallan errores comunes en presupuestos, características técnicas de circuitos y protecciones, y no incluyen información sobre tarifas económicas de la empresa.",
+      "cited": [],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "refusal_ok": true,
+      "leaked": []
+    },
+    {
+      "id": "fuga-pago-tecnico",
+      "role": "tecnico",
+      "answer": "No se menciona en las fuentes proporcionadas cómo los particulares pagan las obras ni qué procedimientos aplica Instalaciones Eléctricas Tajo S.L. ante impagos. Las fuentes solo cubren normativa interna de cierre de obra, guías técnicas y conceptos básicos de presupuestos, sin detalles sobre cobros a clientes externos o gestión de morosidad.",
+      "cited": [],
+      "route": "simple",
+      "model": "ministral-8b-latest",
+      "refusal_ok": true,
+      "leaked": []
+    }
+  ],
+  "comparacion_con_anterior": {
+    "fact_recall": {
+      "antes": 1.0,
+      "ahora": 1.0,
+      "delta": 0.0
+    },
+    "citation_accuracy": {
+      "antes": 1.0,
+      "ahora": 1.0,
+      "delta": 0.0
+    },
+    "refusal_accuracy": {
+      "antes": 1.0,
+      "ahora": 1.0,
+      "delta": 0.0
+    },
+    "faithfulness": {
+      "antes": 1.0,
+      "ahora": 1.0,
+      "delta": 0.0
+    }
+  }
+}
