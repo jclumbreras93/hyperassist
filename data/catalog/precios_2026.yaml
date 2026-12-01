@@ -6,7 +6,7 @@ moneda: EUR
 iva_incluido: false
 
 precios:
-  # --- Mano de obra y desplazamientos ---
+  # --- Mano de obra y desplazamientos (solo avisos, reparaciones y trabajos fuera de catálogo) ---
   - {codigo: MO-OF, categoria: mano_obra, unidad: h, precio: 32.00, descripcion: "Hora de oficial electricista"}
   - {codigo: MO-AY, categoria: mano_obra, unidad: h, precio: 23.00, descripcion: "Hora de ayudante"}
   - {codigo: DESP-COM, categoria: desplazamiento, unidad: servicio, precio: 20.00, descripcion: "Desplazamiento dentro de la comarca"}
@@ -23,6 +23,7 @@ precios:
   - {codigo: CGP-BAS, categoria: cuadros, unidad: ud, precio: 320.00, descripcion: "Cuadro general con electrificación básica (IGA 25 A, 1 diferencial tipo A 30 mA, 5 PIAs)"}
   - {codigo: CGP-ELE, categoria: cuadros, unidad: ud, precio: 560.00, descripcion: "Cuadro general con electrificación elevada (IGA 40 A, 2 diferenciales tipo A 30 mA, hasta 10 PIAs)"}
   - {codigo: DIF-A, categoria: cuadros, unidad: ud, precio: 85.00, descripcion: "Diferencial tipo A 30 mA adicional (montado en cuadro)"}
+  - {codigo: DESM-VIV, categoria: puntos, unidad: m2, precio: 3.50, descripcion: "Desmontaje y retirada de la instalación existente en reforma integral (por m² útil)"}
   - {codigo: TT-PICA, categoria: tierra, unidad: ud, precio: 140.00, descripcion: "Toma de tierra con pica de 2 m y medición"}
   - {codigo: CIE, categoria: tramites, unidad: ud, precio: 150.00, descripcion: "Emisión y tramitación del CIE (boletín)"}
 

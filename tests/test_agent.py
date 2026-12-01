@@ -19,6 +19,8 @@ def test_agente_genera_presupuesto_completo(client):
     assert [t["herramienta"] for t in body["traza"]] == ["calcular_circuitos", "calcular_presupuesto"]
     assert all(t["ok"] for t in body["traza"])
     assert any("jefe de obra" in a for a in body["advertencias"])
+    assert "DESM-VIV" in codigos  # reforma integral: desmontaje de la instalación existente
+    assert not codigos & {"MO-OF", "MO-AY", "DESP-COM"}
     assert "DIF-A" not in codigos  # 6 circuitos: los 2 diferenciales ya van en el cuadro elevado
 
 

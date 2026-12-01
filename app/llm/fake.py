@@ -91,6 +91,9 @@ class FakeProvider:
                 {"codigo": "CIE", "cantidad": 1},
             ]
             lineas += [{"codigo": p["codigo"], "cantidad": p["cantidad"]} for p in res["partidas_cuadro"]]
+            if "reforma" in request:
+                sup = float(m.group(1)) if (m := re.search(r"(\d+(?:[.,]\d+)?)\s*m", request)) else 90.0
+                lineas.append({"codigo": "DESM-VIV", "cantidad": sup})
             descuento = float(m.group(1)) if (m := re.search(r"descuento del? (\d+)", request)) else 0
             return self._call("calcular_presupuesto", {"lineas": lineas, "descuento_pct": descuento}, usage)
 

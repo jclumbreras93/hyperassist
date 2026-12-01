@@ -10,6 +10,7 @@ updated: 2026-12-01
 Información confidencial. Precios unitarios de referencia para presupuestar obras en Extremadura, sin IVA, con material estándar de gama media incluido salvo indicación.
 
 ## Mano de obra
+Las horas y los desplazamientos solo se cobran en avisos, reparaciones y trabajos que no estén en el catálogo de unidades de obra.
 - Hora de oficial electricista: 32 €/h.
 - Hora de ayudante: 23 €/h.
 - Servicio mínimo para avisos y reparaciones: 1 hora de oficial más desplazamiento.
@@ -17,6 +18,7 @@ Información confidencial. Precios unitarios de referencia para presupuestar obr
 - Desplazamiento dentro de la comarca: 20 € por servicio. Fuera de la comarca: 0,45 €/km.
 
 ## Unidades de obra en vivienda (instalación completa o reforma integral)
+Cada unidad de obra incluye material, mano de obra (oficial y ayudante) y desplazamientos. En una obra presupuestada por unidades NO se añaden horas de mano de obra ni desplazamientos aparte.
 - Punto de luz sencillo (mecanismo, tubo y cableado 1,5 mm²): 42 €.
 - Punto de luz conmutado: 65 €.
 - Toma de corriente 16 A de uso general (2,5 mm²): 40 €.
@@ -27,6 +29,7 @@ Información confidencial. Precios unitarios de referencia para presupuestar obr
 - Cuadro general con electrificación básica (IGA 25 A, 1 diferencial tipo A 30 mA, 5 PIAs): 320 €.
 - Cuadro general con electrificación elevada (IGA 40 A, 2 diferenciales tipo A 30 mA, hasta 10 PIAs): 560 €.
 - Diferencial tipo A 30 mA adicional (montado en cuadro): 85 €.
+- Desmontaje y retirada de la instalación existente en reforma integral (por m² útil): 3,50 €.
 - Toma de tierra con pica de 2 m y medición: 140 €.
 - Emisión y tramitación del CIE (boletín): 150 €.
 

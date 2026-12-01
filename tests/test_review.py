@@ -43,3 +43,22 @@ def test_sin_toma_de_tierra_es_solo_aviso():
     rev = _rev([(c, q) for c, q in OK if c != "TT-PICA"])
     assert rev.ok
     assert any(c.regla == "toma_tierra" and not c.ok for c in rev.comprobaciones)
+
+
+def test_mano_de_obra_y_desplazamiento_duplicados_son_error():
+    """Caso real con Mistral: añadió 20 h de oficial, 15 h de ayudante y desplazamiento a una obra por unidades."""
+    rev = _rev(OK + [("MO-OF", 20), ("MO-AY", 15), ("DESP-COM", 1)])
+    assert {c.regla for c in rev.errores} == {"mano_obra_no_duplicada", "desplazamiento_incluido"}
+
+
+def test_horas_justificadas_fuera_de_catalogo_se_permiten():
+    p = calcular_presupuesto(PresupuestoIn(lineas=[LineaIn(codigo=c, cantidad=q) for c, q in OK]
+                                           + [LineaIn(codigo="MO-OF", cantidad=3,
+                                                      nota="No incluido: montaje de luminarias del cliente")]),
+                             PRICES, 5)
+    assert revisar(p, CIRC).ok
+
+
+def test_mensajes_de_comprobaciones_correctas_no_dicen_falta():
+    rev = _rev(OK)
+    assert not any("Falta" in c.detalle for c in rev.comprobaciones if c.ok)

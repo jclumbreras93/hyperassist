@@ -31,6 +31,13 @@ Verificar siempre los valores en la tabla 2 de la ITC-BT-25 vigente.
 - Toma de tierra con pica y medición, salvo que el edificio ya disponga de una tierra verificada.
 - Emisión y tramitación del CIE.
 
+## Qué incluye cada partida (evitar cobrar dos veces)
+- Las unidades de obra (puntos de luz, tomas, circuitos dedicados, cuadro, toma de tierra) ya incluyen material, mano de obra y desplazamientos.
+- En una obra presupuestada por unidades NO se añaden horas de oficial o ayudante ni desplazamientos.
+- Solo se añaden horas para trabajos que no estén en el catálogo, y se explica en la línea cuál es el trabajo ("No incluido: ...").
+- En una reforma integral se incluye el desmontaje y la retirada de la instalación existente (DESM-VIV, por m² útil). En una vivienda de obra nueva no.
+- Las ayudas de albañilería (rozas, tapado y remates) no las hace la empresa: se indican como excluidas.
+
 ## IVA
 - Tipo general: 21 %.
 - Tipo reducido del 10 % solo en obras de renovación o reparación de viviendas de particulares cuando se cumplan los requisitos legales (entre otros, que el coste de los materiales aportados no supere el 40 % de la base imponible). Si hay dudas, aplicar el 21 % y consultar con administración.
