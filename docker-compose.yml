@@ -50,7 +50,17 @@ services:
       - phoenix_data:/data
     restart: unless-stopped
 
+  ollama:  # Modelo local para datos sensibles: docker compose --profile local up
+    image: ollama/ollama:latest
+    profiles: ["local"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
 volumes:
+  ollama_data:
   phoenix_data:
   qdrant_data:
   postgres_data:

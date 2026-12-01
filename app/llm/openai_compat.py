@@ -8,6 +8,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 
 import httpx
 
@@ -23,6 +24,21 @@ DEFAULT_BASE_URLS = {
 }
 
 RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
+
+
+def data_location(provider: str, base_url: str) -> str:
+    """Dónde se procesan los datos enviados al modelo (registro de actividades / auditoría)."""
+    if provider in ("ollama", "fake") or re.search(r"localhost|127\.0\.0\.1|host\.docker\.internal", base_url):
+        return "local (los datos no salen de la máquina)"
+    if "api.eu.mistral.ai" in base_url:
+        return "UE/AELC (Mistral, endpoint regional europeo)"
+    if "api.us.mistral.ai" in base_url:
+        return "EE. UU. (Mistral, endpoint regional de EE. UU.)"
+    if "api.mistral.ai" in base_url:
+        return "Mistral, endpoint global (sin ubicación garantizada)"
+    if "openai.com" in base_url:
+        return "OpenAI (fuera de la UE)"
+    return f"desconocida ({base_url})"
 
 
 def content_to_text(content) -> str:
@@ -66,9 +82,12 @@ class OpenAICompatibleProvider:
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.max_retries = max_retries
+        self.base_url = base_url or DEFAULT_BASE_URLS[name]
+        # Endpoints regionales de Mistral (api.eu / api.us): 1,1× el precio de lista
+        self.price_multiplier = 1.1 if re.search(r"api\.(eu|us)\.mistral\.ai", self.base_url) else 1.0
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._client = httpx.AsyncClient(
-            base_url=base_url or DEFAULT_BASE_URLS[name], headers=headers, timeout=timeout_s
+            base_url=self.base_url, headers=headers, timeout=timeout_s
         )
 
     async def _post(self, path: str, payload: dict) -> dict:
@@ -136,6 +155,7 @@ class OpenAICompatibleProvider:
         ]
         if choice.get("finish_reason") == "length":
             log.warning("Respuesta de %s cortada por max_tokens (%s)", model, payload["max_tokens"])
+        usage.cost_usd *= self.price_multiplier
         return ChatResult(content=content_to_text(message.get("content")), usage=usage, tool_calls=tool_calls,
                           finish_reason=choice.get("finish_reason"))
 
@@ -147,6 +167,7 @@ class OpenAICompatibleProvider:
             vectors.extend(item["embedding"] for item in sorted(data["data"], key=lambda d: d["index"]))
             total_tokens += (data.get("usage") or {}).get("prompt_tokens", 0)
         usage = apply_cost(Usage(model=self.embedding_model, prompt_tokens=total_tokens))
+        usage.cost_usd *= self.price_multiplier
         return EmbeddingResult(vectors=vectors, usage=usage)
 
     async def ocr(self, pdf: bytes, model: str = "mistral-ocr-latest") -> str:

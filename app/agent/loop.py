@@ -72,6 +72,8 @@ class BudgetResponse(BaseModel):
     fuentes: list[dict]
     traza: list[TraceStep]
     meta: AgentMeta
+    aviso_ia: str | None = None
+    privacidad: dict | None = None
 
 
 class BudgetAgent:

@@ -1,7 +1,7 @@
 from app.config import Settings
 from app.llm.base import LLMProvider
 from app.llm.fake import FakeProvider
-from app.llm.openai_compat import DEFAULT_BASE_URLS, OpenAICompatibleProvider
+from app.llm.openai_compat import DEFAULT_BASE_URLS, OpenAICompatibleProvider, data_location
 
 
 def build_provider(settings: Settings) -> LLMProvider:
@@ -22,3 +22,8 @@ def build_provider(settings: Settings) -> LLMProvider:
         temperature=settings.llm_temperature,
         max_tokens=settings.max_output_tokens,
     )
+
+
+def provider_location(settings: Settings) -> str:
+    name = settings.llm_provider.lower()
+    return data_location(name, settings.llm_base_url or DEFAULT_BASE_URLS.get(name, ""))

@@ -42,11 +42,18 @@ class Meta(BaseModel):
     cache_similarity: float | None = None
 
 
+class Privacidad(BaseModel):
+    politica: str
+    datos_personales_detectados: list[str] = Field(default_factory=list)
+
+
 class AskResponse(BaseModel):
     answer: str
     confidence: Literal["alta", "media", "baja"]
     citations: list[Citation]
     meta: Meta
+    aviso_ia: str | None = None
+    privacidad: Privacidad | None = None
 
 
 class SearchHit(BaseModel):

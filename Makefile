@@ -1,4 +1,4 @@
-.PHONY: install dev test lint eval eval-answers up down demo infra observability
+.PHONY: install dev test lint eval eval-answers up down demo infra observability local
 
 install:
 	pip install -e ".[dev]"
@@ -32,3 +32,8 @@ infra:  ## Solo Qdrant + PostgreSQL en Docker (la API la arrancas con make dev)
 
 observability:  ## Phoenix (trazas OpenTelemetry) en http://localhost:6006
 	docker compose up -d phoenix
+
+local:  ## Modelo local con Ollama (datos sin salir de la máquina)
+	docker compose --profile local up -d ollama
+	docker compose exec ollama ollama pull qwen3:8b
+	docker compose exec ollama ollama pull nomic-embed-text

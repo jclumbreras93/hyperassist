@@ -24,7 +24,8 @@ Antes de dedicarme al software trabajé como técnico electricista (baja y media
 | 2 | Agente de presupuestos: function calling, reglas ITC-BT-25 en código, catálogo en SQL, RAG de criterios internos | ✅ |
 | 3 | Automatización documental: facturas y albaranes → extracción estructurada → validación → conciliación con el pedido → tareas de revisión | ✅ |
 | 4 | LLMOps: trazas OpenTelemetry (Langfuse/Phoenix), métricas persistentes, detección de degradación, evaluación de respuestas con histórico, router de modelos, caché semántica | ✅ |
-| 5 | RGPD y AI Act: anonimización de PII, auditoría, modelo local; app iOS (SwiftUI) para técnicos | 🔜 |
+| 5a | RGPD y Reglamento de IA: seudonimización de datos personales, auditoría, transparencia (art. 50), plazos de conservación, endpoint europeo y modelo local | ✅ |
+| 5b | App iOS (SwiftUI) para técnicos y material de preventa | 🔜 |
 
 ## Arquitectura (fase 1)
 
@@ -245,6 +246,26 @@ make eval-answers           # Mistral + LLM juez; guarda evals/results/<fecha>_m
 
 La primera ejecución es la referencia. Al cambiar un prompt, el modelo o el chunking, se vuelve a ejecutar y el informe muestra la diferencia de cada métrica. `/metrics/degradacion` también avisa si la última evaluación ha empeorado. En CI se ejecuta con el proveedor `fake` y bloquea el merge si hay fugas de información o si las citas fallan.
 
+## RGPD y Reglamento de IA (fase 5)
+
+```bash
+curl -s -X POST localhost:8000/ask -H "X-API-Key: demo-tecnico" -H "Content-Type: application/json" \
+  -d '{"question": "Soy el cliente Pedro Gómez, DNI 12345678Z, tel. 612 345 678: ¿qué IP lleva el volumen 1 del baño?"}'
+```
+
+Al modelo le llega `Soy el cliente [NOMBRE_1], DNI [DNI_1], tel. [TELEFONO_1]: …`. La respuesta indica `"privacidad": {"datos_personales_detectados": ["dni", "nombre", "telefono"]}` y la auditoría registra los **tipos**, nunca los valores.
+
+| Pieza | Qué hace |
+|---|---|
+| **Seudonimización** (`app/privacy/pii.py`) | DNI/NIE con letra de control, teléfonos, emails, IBAN (mód. 97), tarjetas (Luhn), direcciones y nombres → marcadores antes del LLM; se restauran en la respuesta. Los datos técnicos (6 mm², 25 A, CIF de proveedor, nº de pedido) no se tocan. Política `PII_POLICY=mask/block/off`. |
+| **Minimización en BD** | Las solicitudes de presupuesto se guardan seudonimizadas; los logs y métricas no contienen texto. |
+| **Auditoría** | `GET /admin/auditoria`: usuario, rol, acción, proveedor, modelo, ubicación del tratamiento y tipos de datos personales. |
+| **Transparencia (Reglamento de IA, art. 50)** | `aviso_ia` en cada respuesta, cabecera `X-AI-Generated: true` y `GET /transparencia` público (finalidades, modelos, ubicación, limitaciones, conservación, contacto). |
+| **Conservación** | `POST /admin/purgar` aplica los plazos (`RETENTION_DAYS_*`). |
+| **Dónde se tratan los datos** | Endpoint europeo de Mistral (`LLM_BASE_URL=https://api.eu.mistral.ai/v1`, +10 % incluido en el coste) o modelo local con Ollama (`make local`). |
+
+Análisis completo: [docs/cumplimiento-rgpd-ai-act.md](docs/cumplimiento-rgpd-ai-act.md) (clasificación de riesgo, calendario tras el Ómnibus Digital, principios del RGPD aplicados y qué faltaría en producción).
+
 ### Endpoints
 
 | Método | Ruta | Rol | Descripción |
@@ -260,6 +281,9 @@ La primera ejecución es la referencia. Al cambiar un prompt, el modelo o el chu
 | GET | `/pedidos` | jefe de obra, administración, dirección | Pedidos de compra con sus líneas |
 | GET | `/tareas` | jefe de obra, administración, dirección | Bandeja de tareas de revisión del rol |
 | POST | `/tareas/{id}/resolver` | rol asignado o dirección | Aprobar o rechazar con comentario |
+| GET | `/transparencia` | público | Información del sistema de IA (Reglamento de IA, art. 50) |
+| GET | `/admin/auditoria` | dirección | Registro de uso de la IA (sin contenido ni datos personales) |
+| POST | `/admin/purgar` | dirección | Aplica los plazos de conservación |
 | POST | `/admin/ingest` | dirección | Reindexa `data/docs/` (idempotente) |
 | GET | `/metrics?horas=&endpoint=` | dirección | Peticiones, errores, caché, tokens, coste y latencia p50/p95 por ventana |
 | GET | `/metrics/degradacion` | dirección | Alertas de degradación (latencia, coste, errores, RAG, evaluaciones) |
@@ -302,6 +326,7 @@ app/
 ├── db.py              # SQLAlchemy: catálogo de precios y presupuestos
 ├── observability.py   # logs JSON y métricas
 ├── documents/         # automatización documental: lectura, extracción, validación, conciliación, tareas
+├── privacy/           # RGPD: seudonimización, auditoría, conservación, transparencia
 ├── llmops/            # trazas OpenTelemetry, métricas, degradación, router de modelos, caché semántica
 ├── agent/             # agente: bucle, herramientas, reglas ITC-BT-25, cálculo de presupuesto
 ├── llm/               # proveedores (Mistral/OpenAI/Ollama/fake), precios
@@ -311,6 +336,7 @@ data/docs/             # documentación de la empresa ficticia
 data/catalog/          # catálogo de precios y compras de ejemplo (proveedores, pedidos)
 data/samples/          # facturas y albaranes de ejemplo en PDF
 scripts/               # generador de los PDFs de ejemplo
+docs/                  # cumplimiento RGPD y Reglamento de IA
 evals/                 # evaluación de recuperación y de respuestas; histórico en evals/results/
 tests/
 ```

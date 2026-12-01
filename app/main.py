@@ -14,15 +14,17 @@ from app.documents.extraction import DocumentoIlegible, Extractor
 from app.documents.schemas import ResultadoDocumento
 from app.documents.service import DocumentoDuplicado, TareaNoValida, listar, procesar_documento, resolver_tarea
 from app.llm.base import LLMError
-from app.llm.factory import build_provider
+from app.llm.factory import build_provider, provider_location
 from app.llmops import store as llmops
 from app.llmops.cache import SemanticCache
 from app.llmops.tracing import TracedProvider, setup_tracing, tracer
 from app.observability import setup_logging
+from app.privacy.compliance import AVISO_IA, audit, purge, transparency
+from app.privacy.pii import pseudonymize, restore
 from app.rag.ingest import ingest_documents, load_documents
 from app.rag.pipeline import RAGPipeline, load_prompt
 from app.rag.store import VectorStore
-from app.schemas import AskRequest, AskResponse, BudgetRequest, ResolverTarea, SearchHit, User
+from app.schemas import AskRequest, AskResponse, BudgetRequest, Privacidad, ResolverTarea, SearchHit, User
 from app.security import all_roles, get_current_user, require_role
 
 log = logging.getLogger("hyperassist")
@@ -44,6 +46,7 @@ async def lifespan(app: FastAPI):
     setup_logging(s.log_level)
     app.state.tracing = setup_tracing()
     app.state.llm = TracedProvider(build_provider(s))
+    app.state.location = provider_location(s)
     app.state.store = VectorStore(s.qdrant_url, s.qdrant_api_key, s.collection, s.embedding_dim)
     await app.state.store.ensure_collection()
     app.state.cache = None
@@ -80,6 +83,31 @@ app = FastAPI(
 )
 
 
+AI_PATHS = ("/ask", "/agent/", "/documentos")
+
+
+@app.middleware("http")
+async def ai_transparency_header(request: Request, call_next):
+    """Reglamento de IA, art. 50: las respuestas generadas por IA se marcan de forma legible por máquina."""
+    response = await call_next(request)
+    if request.method == "POST" and request.url.path.startswith(AI_PATHS):
+        response.headers["X-AI-Generated"] = "true"
+        response.headers["X-AI-Provider"] = get_settings().llm_provider
+    return response
+
+
+def apply_pii_policy(text: str):
+    """Seudonimiza (o rechaza) los datos personales antes de que el texto llegue al modelo."""
+    policy = get_settings().pii_policy
+    if policy == "off":
+        return text, {}, []
+    result = pseudonymize(text)
+    if result.detectado and policy == "block":
+        raise HTTPException(422, {"detail": "El texto contiene datos personales. Elimínalos antes de enviarlo.",
+                                  "tipos": result.tipos})
+    return result.text, result.mapping, result.tipos
+
+
 @app.exception_handler(LLMError)
 async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
     log.error("Error del proveedor LLM: %s", exc)
@@ -108,8 +136,16 @@ async def me(user: User = Depends(get_current_user)) -> User:
 
 @app.post("/ask", response_model=AskResponse)
 async def ask(body: AskRequest, request: Request, user: User = Depends(get_current_user)) -> AskResponse:
-    response = await request.app.state.pipeline.ask(body.question, user, body.top_k)
+    question, mapping, pii = apply_pii_policy(body.question)
+    response = await request.app.state.pipeline.ask(question, user, body.top_k)
+    response.answer = restore(response.answer, mapping)
+    response.aviso_ia = AVISO_IA
+    response.privacidad = Privacidad(politica=get_settings().pii_policy, datos_personales_detectados=pii)
     m = response.meta
+    audit(request.app.state.engine, usuario=user.name, rol=user.role, accion="consulta_rag",
+          proveedor=get_settings().llm_provider, modelo=m.model, ubicacion=request.app.state.location,
+          pii_tipos=pii, politica=get_settings().pii_policy, referencia=m.request_id,
+          resultado="cache" if m.cache_hit else "ok")
     llmops.record(request.app.state.engine, "/ask", user.role, model=m.model, prompt_version=m.prompt_version,
                   cache_hit=m.cache_hit, route=m.route, prompt_tokens=m.prompt_tokens,
                   completion_tokens=m.completion_tokens, cost_usd=m.cost_usd, latency_ms=m.latency_ms,
@@ -158,9 +194,11 @@ async def budget_agent(
         user=user,
         descuento_max_pct=state.catalog["reglas"]["descuento_max_sin_aprobacion_pct"],
     )
+    descripcion, mapping, pii = apply_pii_policy(body.descripcion)
     with tracer.start_as_current_span("agent.presupuesto") as span:
         span.set_attribute("hyperassist.role", user.role)
-        response = await state.agent.run(body.descripcion, ctx)
+        span.set_attribute("hyperassist.pii_types", ",".join(pii))
+        response = await state.agent.run(descripcion, ctx)
         span.set_attribute("hyperassist.estado", response.estado)
         span.set_attribute("hyperassist.herramientas", ",".join(t.herramienta for t in response.traza))
     m = response.meta
@@ -171,7 +209,15 @@ async def budget_agent(
         detalle = {**response.presupuesto.model_dump(), "circuitos": response.circuitos.model_dump()
                    if response.circuitos else None, "supuestos": response.supuestos,
                    "revision": response.revision.model_dump() if response.revision else None}
-        response.presupuesto_id = db.save_budget(state.engine, user.name, user.role, body.descripcion, detalle)
+        # Minimización: en la BD se guarda la solicitud SIN datos personales
+        response.presupuesto_id = db.save_budget(state.engine, user.name, user.role, descripcion, detalle)
+    response.resumen = restore(response.resumen, mapping)
+    response.supuestos = [restore(x, mapping) for x in response.supuestos]
+    response.aviso_ia = AVISO_IA
+    response.privacidad = {"politica": get_settings().pii_policy, "datos_personales_detectados": pii}
+    audit(state.engine, usuario=user.name, rol=user.role, accion="presupuesto_agente",
+          proveedor=get_settings().llm_provider, modelo=m.model, ubicacion=state.location, pii_tipos=pii,
+          politica=get_settings().pii_policy, referencia=response.presupuesto_id, resultado=response.estado)
     log.info("agent", extra={"extra_fields": {"user": user.name, "role": user.role, "estado": response.estado,
                                               "pasos": response.meta.pasos, "cost_usd": response.meta.cost_usd,
                                               "latency_ms": response.meta.latency_ms}})
@@ -197,6 +243,9 @@ async def upload_document(
     except DocumentoIlegible as exc:
         raise HTTPException(422, str(exc)) from exc
     m = result.meta
+    audit(state.engine, usuario=user.name, rol=user.role, accion=f"extraccion_{result.tipo}",
+          proveedor=get_settings().llm_provider, modelo=m["model"], ubicacion=state.location,
+          referencia=result.documento_id, resultado=result.estado)
     llmops.record(state.engine, "/documentos", user.role, model=m["model"], prompt_version=m["prompt_version"],
                   prompt_tokens=m["prompt_tokens"], completion_tokens=m["completion_tokens"],
                   cost_usd=m["cost_usd"], latency_ms=m["latency_ms"])
@@ -274,6 +323,27 @@ async def degradation(
     """Compara las últimas 24 h con los 7 días anteriores y devuelve alertas (latencia, coste, errores, RAG)."""
     results = get_settings().prompts_dir.parent / "evals" / "results"
     return llmops.degradation(request.app.state.engine, endpoint=endpoint, results_dir=results)
+
+
+@app.get("/transparencia")
+async def transparency_info(request: Request) -> dict:
+    """Información pública sobre el sistema de IA (sin autenticación)."""
+    return transparency(get_settings(), request.app.state.location)
+
+
+@app.get("/admin/auditoria")
+async def audit_log(
+    request: Request, usuario: str | None = None, accion: str | None = None,
+    _: User = Depends(require_role("direccion")),
+) -> list[dict]:
+    """Registro de uso de la IA: quién, cuándo, para qué, qué proveedor y qué tipos de datos personales."""
+    return listar(request.app.state.engine, db.auditoria, usuario=usuario, accion=accion)
+
+
+@app.post("/admin/purgar")
+async def purge_data(request: Request, _: User = Depends(require_role("direccion"))) -> dict:
+    """Aplica los plazos de conservación configurados (también ejecutable como tarea programada)."""
+    return purge(request.app.state.engine, get_settings())
 
 
 @app.get("/admin/prompts")

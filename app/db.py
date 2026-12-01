@@ -144,6 +144,26 @@ llm_requests = Table(
 )
 
 
+# --- Auditoría (fase 5): quién usó la IA, para qué y qué datos salieron. Nunca el contenido. ---
+
+auditoria = Table(
+    "auditoria",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("creado", DateTime(timezone=True), nullable=False, index=True),
+    Column("usuario", String(100), nullable=False),
+    Column("rol", String(30), nullable=False),
+    Column("accion", String(50), nullable=False),
+    Column("proveedor", String(30), nullable=False),
+    Column("modelo", String(60)),
+    Column("ubicacion_datos", String(80), nullable=False),
+    Column("datos_personales", String(200)),  # tipos detectados (dni, telefono...), nunca los valores
+    Column("politica_privacidad", String(10)),
+    Column("referencia", String(60)),  # request_id, presupuesto_id, documento_id
+    Column("resultado", String(30)),
+)
+
+
 def build_engine(url: str) -> Engine:
     if url.startswith("sqlite") and ":memory:" in url:
         # Una única conexión compartida para que la BD en memoria sobreviva entre peticiones.

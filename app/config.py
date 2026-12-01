@@ -59,6 +59,12 @@ class Settings(BaseSettings):
     cache_threshold: float = 0.95
     cache_ttl_hours: int = 24 * 7
 
+    # --- Privacidad y cumplimiento (fase 5) ----------------------------------------
+    pii_policy: str = "mask"  # mask: seudonimizar antes del LLM | block: rechazar | off: sin control
+    retention_days_metrics: int = 365    # llm_requests
+    retention_days_audit: int = 730      # auditoria (2 años)
+    responsable_contacto: str = "privacidad@instalaciones-tajo.example"
+
     log_level: str = "INFO"
 
 
