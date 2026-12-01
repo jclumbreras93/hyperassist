@@ -40,7 +40,19 @@ class Settings(BaseSettings):
     prefetch_k: int = 20
     auto_ingest: bool = True  # indexa data/docs al arrancar si la colección está vacía
 
+    # --- Base de datos y agente --------------------------------------------
+    # SQLite por defecto; en Docker: postgresql+psycopg://usuario:clave@postgres:5432/hyperassist
+    database_url: str = ""
+    catalog_file: Path = ROOT_DIR / "data" / "catalog" / "precios_2026.yaml"
+    agent_prompt_version: str = "agente_presupuestos_v1"
+    agent_max_steps: int = 8
+
     log_level: str = "INFO"
+
+
+    @property
+    def resolved_database_url(self) -> str:
+        return self.database_url or f"sqlite:///{ROOT_DIR / 'hyperassist.db'}"
 
 
 @lru_cache

@@ -1,4 +1,4 @@
-.PHONY: install dev test lint eval up down demo
+.PHONY: install dev test lint eval up down demo infra
 
 install:
 	pip install -e ".[dev]"
@@ -23,3 +23,6 @@ up:
 
 down:
 	docker compose down
+
+infra:  ## Solo Qdrant + PostgreSQL en Docker (la API la arrancas con make dev)
+	docker compose up -d qdrant postgres

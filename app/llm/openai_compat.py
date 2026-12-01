@@ -5,11 +5,12 @@ ligero con httpx cubre los tres sin depender de SDKs distintos.
 """
 
 import asyncio
+import json
 import logging
 
 import httpx
 
-from app.llm.base import ChatResult, EmbeddingResult, LLMError, Usage
+from app.llm.base import ChatResult, EmbeddingResult, LLMError, ToolCall, Usage
 from app.llm.pricing import apply_cost
 
 log = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ class OpenAICompatibleProvider:
         json_mode: bool = False,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        tools: list[dict] | None = None,
     ) -> ChatResult:
         payload: dict = {
             "model": self.chat_model,
@@ -83,6 +85,9 @@ class OpenAICompatibleProvider:
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
         data = await self._post("/chat/completions", payload)
         usage_raw = data.get("usage") or {}
         usage = apply_cost(
@@ -92,7 +97,18 @@ class OpenAICompatibleProvider:
                 completion_tokens=usage_raw.get("completion_tokens", 0),
             )
         )
-        return ChatResult(content=data["choices"][0]["message"]["content"], usage=usage)
+        message = data["choices"][0]["message"]
+        tool_calls = [
+            ToolCall(
+                id=tc["id"],
+                name=tc["function"]["name"],
+                arguments=tc["function"]["arguments"]
+                if isinstance(tc["function"]["arguments"], str)
+                else json.dumps(tc["function"]["arguments"], ensure_ascii=False),
+            )
+            for tc in message.get("tool_calls") or []
+        ]
+        return ChatResult(content=message.get("content") or "", usage=usage, tool_calls=tool_calls)
 
     async def embed(self, texts: list[str]) -> EmbeddingResult:
         vectors: list[list[float]] = []

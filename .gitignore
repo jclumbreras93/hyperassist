@@ -9,3 +9,4 @@ venv/
 build/
 dist/
 .DS_Store
+*.db

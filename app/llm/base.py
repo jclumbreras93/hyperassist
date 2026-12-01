@@ -21,9 +21,27 @@ class Usage:
 
 
 @dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: str  # JSON tal cual lo devuelve el modelo (se valida al ejecutar la herramienta)
+
+
+@dataclass
 class ChatResult:
     content: str
     usage: Usage
+    tool_calls: list[ToolCall] = field(default_factory=list)
+
+    def assistant_message(self) -> dict:
+        """Mensaje del asistente para añadir al historial (incluye las llamadas a herramientas)."""
+        msg: dict = {"role": "assistant", "content": self.content or ""}
+        if self.tool_calls:
+            msg["tool_calls"] = [
+                {"id": tc.id, "type": "function", "function": {"name": tc.name, "arguments": tc.arguments}}
+                for tc in self.tool_calls
+            ]
+        return msg
 
 
 @dataclass
@@ -42,6 +60,7 @@ class LLMProvider(Protocol):
         json_mode: bool = False,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        tools: list[dict] | None = None,
     ) -> ChatResult: ...
 
     async def embed(self, texts: list[str]) -> EmbeddingResult: ...

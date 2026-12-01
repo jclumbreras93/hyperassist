@@ -22,8 +22,11 @@ Información confidencial. Precios unitarios de referencia para presupuestar obr
 - Toma de corriente 16 A de uso general (2,5 mm²): 40 €.
 - Toma de 25 A para cocina/horno (6 mm²): 75 €.
 - Toma para lavadora, lavavajillas o termo (circuito C4): 55 €.
+- Circuito dedicado de calefacción o aire acondicionado (C8/C9, 6 mm², hasta 15 m): 95 €.
+- Circuito dedicado de secadora o automatización (C10/C11, hasta 15 m): 60 €.
 - Cuadro general con electrificación básica (IGA 25 A, 1 diferencial tipo A 30 mA, 5 PIAs): 320 €.
 - Cuadro general con electrificación elevada (IGA 40 A, 2 diferenciales tipo A 30 mA, hasta 10 PIAs): 560 €.
+- Diferencial tipo A 30 mA adicional (montado en cuadro): 85 €.
 - Toma de tierra con pica de 2 m y medición: 140 €.
 - Emisión y tramitación del CIE (boletín): 150 €.
 

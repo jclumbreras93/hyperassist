@@ -58,3 +58,8 @@ class SearchHit(BaseModel):
 class User(BaseModel):
     name: str
     role: str
+
+
+class BudgetRequest(BaseModel):
+    descripcion: str = Field(min_length=10, max_length=3000,
+                             description="Descripción de la obra en lenguaje natural")

@@ -1,0 +1,35 @@
+# Catálogo de precios: FUENTE ÚNICA para la base de datos.
+# El documento data/docs/administracion/tarifa-precios-2026.md (que consulta el RAG) debe
+# coincidir con estos valores: un test lo comprueba automáticamente.
+vigencia: "2026-12-01"
+moneda: EUR
+iva_incluido: false
+
+precios:
+  # --- Mano de obra y desplazamientos ---
+  - {codigo: MO-OF, categoria: mano_obra, unidad: h, precio: 32.00, descripcion: "Hora de oficial electricista"}
+  - {codigo: MO-AY, categoria: mano_obra, unidad: h, precio: 23.00, descripcion: "Hora de ayudante"}
+  - {codigo: DESP-COM, categoria: desplazamiento, unidad: servicio, precio: 20.00, descripcion: "Desplazamiento dentro de la comarca"}
+  - {codigo: DESP-KM, categoria: desplazamiento, unidad: km, precio: 0.45, descripcion: "Desplazamiento fuera de la comarca"}
+
+  # --- Unidades de obra en vivienda ---
+  - {codigo: PL-SEN, categoria: puntos, unidad: ud, precio: 42.00, descripcion: "Punto de luz sencillo (mecanismo, tubo y cableado 1,5 mm²)"}
+  - {codigo: PL-CON, categoria: puntos, unidad: ud, precio: 65.00, descripcion: "Punto de luz conmutado"}
+  - {codigo: TC-16, categoria: tomas, unidad: ud, precio: 40.00, descripcion: "Toma de corriente 16 A de uso general (2,5 mm²)"}
+  - {codigo: TC-25, categoria: tomas, unidad: ud, precio: 75.00, descripcion: "Toma de 25 A para cocina/horno (6 mm²)"}
+  - {codigo: TC-C4, categoria: tomas, unidad: ud, precio: 55.00, descripcion: "Toma para lavadora, lavavajillas o termo (circuito C4)"}
+  - {codigo: CIR-CLIMA, categoria: circuitos, unidad: ud, precio: 95.00, descripcion: "Circuito dedicado de calefacción o aire acondicionado (C8/C9, 6 mm², hasta 15 m)"}
+  - {codigo: CIR-AUX, categoria: circuitos, unidad: ud, precio: 60.00, descripcion: "Circuito dedicado de secadora o automatización (C10/C11, hasta 15 m)"}
+  - {codigo: CGP-BAS, categoria: cuadros, unidad: ud, precio: 320.00, descripcion: "Cuadro general con electrificación básica (IGA 25 A, 1 diferencial tipo A 30 mA, 5 PIAs)"}
+  - {codigo: CGP-ELE, categoria: cuadros, unidad: ud, precio: 560.00, descripcion: "Cuadro general con electrificación elevada (IGA 40 A, 2 diferenciales tipo A 30 mA, hasta 10 PIAs)"}
+  - {codigo: DIF-A, categoria: cuadros, unidad: ud, precio: 85.00, descripcion: "Diferencial tipo A 30 mA adicional (montado en cuadro)"}
+  - {codigo: TT-PICA, categoria: tierra, unidad: ud, precio: 140.00, descripcion: "Toma de tierra con pica de 2 m y medición"}
+  - {codigo: CIE, categoria: tramites, unidad: ud, precio: 150.00, descripcion: "Emisión y tramitación del CIE (boletín)"}
+
+  # --- Trabajos sueltos ---
+  - {codigo: PL-AIS, categoria: sueltos, unidad: ud, precio: 70.00, descripcion: "Punto de luz o enchufe nuevo aislado (no incluido en una obra mayor)"}
+  - {codigo: MEC-CAM, categoria: sueltos, unidad: ud, precio: 30.00, descripcion: "Cambio de mecanismo (enchufe o interruptor)"}
+
+reglas:
+  descuento_max_sin_aprobacion_pct: 5
+  iva_permitidos_pct: [10, 21]

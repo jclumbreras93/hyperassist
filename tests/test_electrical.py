@@ -1,0 +1,50 @@
+"""Reglas ITC-BT-25: casos que cualquier instalador comprobaría a mano."""
+
+from app.agent.electrical import ViviendaInput, calcular_circuitos
+
+
+def _codes(res):
+    return [c.codigo for c in res.circuitos]
+
+
+def test_piso_basico():
+    res = calcular_circuitos(ViviendaInput(superficie_m2=80, puntos_luz=14, tomas_uso_general=16, tomas_bano_cocina=4))
+    assert res.grado == "basica"
+    assert res.iga_a == 25 and res.potencia_minima_w == 5750
+    assert _codes(res) == ["C1", "C2", "C3", "C4", "C5"]
+    assert res.diferenciales_minimos == 1
+
+
+def test_aire_acondicionado_implica_elevada():
+    res = calcular_circuitos(ViviendaInput(superficie_m2=90, puntos_luz=15, tomas_uso_general=18, tomas_bano_cocina=4,
+                                           aire_acondicionado=True))
+    assert res.grado == "elevada"
+    assert "previsión de aire acondicionado" in res.motivos_elevada
+    assert res.iga_a == 40 and res.potencia_minima_w == 9200
+    assert "C9" in _codes(res)
+    assert res.num_circuitos == 6 and res.diferenciales_minimos == 2
+
+
+def test_secciones_y_protecciones():
+    res = calcular_circuitos(ViviendaInput(superficie_m2=80, puntos_luz=10, tomas_uso_general=10, tomas_bano_cocina=3))
+    by_code = {c.codigo: c for c in res.circuitos}
+    assert (by_code["C1"].seccion_mm2, by_code["C1"].pia_a) == (1.5, 10)
+    assert (by_code["C2"].seccion_mm2, by_code["C2"].pia_a) == (2.5, 16)
+    assert (by_code["C3"].seccion_mm2, by_code["C3"].pia_a) == (6, 25)
+    assert (by_code["C4"].seccion_mm2, by_code["C4"].pia_a) == (4, 20)
+
+
+def test_circuitos_adicionales_por_numero_de_puntos():
+    res = calcular_circuitos(ViviendaInput(superficie_m2=150, puntos_luz=45, tomas_uso_general=30, tomas_bano_cocina=9))
+    codes = _codes(res)
+    assert res.grado == "elevada"
+    assert codes.count("C6") == 1 and codes.count("C7") == 1 and codes.count("C12") == 1
+    assert all(c.puntos <= 30 for c in res.circuitos if c.codigo in ("C1", "C6"))
+    assert all(c.puntos <= 20 for c in res.circuitos if c.codigo in ("C2", "C7"))
+    assert all(c.puntos <= 6 for c in res.circuitos if c.codigo in ("C5", "C12"))
+
+
+def test_mas_de_160_m2_obliga_c7():
+    res = calcular_circuitos(ViviendaInput(superficie_m2=180, puntos_luz=25, tomas_uso_general=18, tomas_bano_cocina=5))
+    assert res.grado == "elevada"
+    assert "C7" in _codes(res)

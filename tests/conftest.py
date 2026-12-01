@@ -4,6 +4,7 @@ import os
 os.environ["LLM_PROVIDER"] = "fake"
 os.environ["QDRANT_URL"] = ""
 os.environ["EMBEDDING_DIM"] = "256"
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -6,6 +6,9 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from app import db
+from app.agent.loop import BudgetAgent, BudgetResponse
+from app.agent.tools import ToolContext
 from app.config import get_settings
 from app.llm.base import LLMError
 from app.llm.factory import build_provider
@@ -13,7 +16,7 @@ from app.observability import Metrics, setup_logging
 from app.rag.ingest import ingest_documents, load_documents
 from app.rag.pipeline import RAGPipeline, load_prompt
 from app.rag.store import VectorStore
-from app.schemas import AskRequest, AskResponse, SearchHit, User
+from app.schemas import AskRequest, AskResponse, BudgetRequest, SearchHit, User
 from app.security import all_roles, get_current_user, require_role
 
 log = logging.getLogger("hyperassist")
@@ -36,11 +39,18 @@ async def lifespan(app: FastAPI):
         app.state.llm, app.state.store, load_prompt(s.prompts_dir, s.prompt_version), s.top_k, s.prefetch_k
     )
     app.state.metrics = Metrics()
+    app.state.engine = db.build_engine(s.resolved_database_url)
+    app.state.catalog = db.load_catalog(s.catalog_file)
+    db.init_db(app.state.engine, app.state.catalog)
+    app.state.agent = BudgetAgent(
+        app.state.llm, load_prompt(s.prompts_dir, s.agent_prompt_version), max_steps=s.agent_max_steps
+    )
     if s.auto_ingest and await app.state.store.count() == 0:
         log.info("Colección vacía: indexando documentos de ejemplo", extra={"extra_fields": await run_ingest(app)})
     yield
     await app.state.llm.aclose()
     await app.state.store.close()
+    app.state.engine.dispose()
 
 
 app = FastAPI(
@@ -97,6 +107,39 @@ async def search(
         SearchHit(doc_id=c.doc_id, title=c.title, section=c.section, updated=c.updated, score=c.score, text=c.text)
         for c in chunks
     ]
+
+
+PRICE_ROLES = ("jefe_obra", "administracion", "direccion")
+
+
+@app.get("/precios")
+async def list_prices(
+    request: Request, texto: str | None = None, _: User = Depends(require_role(*PRICE_ROLES))
+) -> list[dict]:
+    return db.search_prices(request.app.state.engine, texto)
+
+
+@app.post("/agent/presupuesto", response_model=BudgetResponse)
+async def budget_agent(
+    body: BudgetRequest, request: Request, user: User = Depends(require_role(*PRICE_ROLES))
+) -> BudgetResponse:
+    """Agente de presupuestos: RAG + SQL + reglas ITC-BT-25 mediante function calling."""
+    state = request.app.state
+    ctx = ToolContext(
+        engine=state.engine,
+        pipeline=state.pipeline,
+        user=user,
+        descuento_max_pct=state.catalog["reglas"]["descuento_max_sin_aprobacion_pct"],
+    )
+    response = await state.agent.run(body.descripcion, ctx)
+    if response.presupuesto:
+        detalle = {**response.presupuesto.model_dump(), "circuitos": response.circuitos.model_dump()
+                   if response.circuitos else None, "supuestos": response.supuestos}
+        response.presupuesto_id = db.save_budget(state.engine, user.name, user.role, body.descripcion, detalle)
+    log.info("agent", extra={"extra_fields": {"user": user.name, "role": user.role, "estado": response.estado,
+                                              "pasos": response.meta.pasos, "cost_usd": response.meta.cost_usd,
+                                              "latency_ms": response.meta.latency_ms}})
+    return response
 
 
 @app.post("/admin/ingest")

@@ -1,6 +1,6 @@
 # ⚡ Hyperassist
 
-**Plataforma de IA corporativa para una empresa de instalaciones eléctricas**: asistente RAG con control de acceso por rol, automatización documental y agentes, construida con criterios de producción (tests, evaluaciones automáticas, CI, observabilidad de coste y latencia).
+**Plataforma de IA corporativa para una empresa de instalaciones eléctricas**: asistente RAG con control de acceso por rol, agente de presupuestos con function calling y automatización documental, construida con criterios de producción (tests, evaluaciones automáticas, CI, observabilidad de coste y latencia).
 
 > Empresa ficticia: *Instalaciones Eléctricas Tajo S.L.*, con sede en Extremadura — técnicos de campo, jefes de obra, administración y dirección consultan normativa (REBT), procedimientos de seguridad, tarifas y condiciones de contratación. Cada rol solo ve lo que le corresponde.
 
@@ -21,7 +21,7 @@ Antes de dedicarme al software trabajé como técnico electricista (baja y media
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | RAG normativo con FastAPI + Qdrant, búsqueda híbrida, RBAC, citas, coste/latencia, tests, CI | ✅ |
-| 2 | Agente de presupuestos (RAG + SQL + function calling) | 🔜 |
+| 2 | Agente de presupuestos: function calling, reglas ITC-BT-25 en código, catálogo en SQL, RAG de criterios internos | ✅ |
 | 3 | Automatización documental: facturas/albaranes → extracción estructurada → PostgreSQL → flujo de aprobación | 🔜 |
 | 4 | LLMOps: Langfuse, evaluación de respuestas (LLM-as-judge), detección de degradación, router de modelos, caché semántica | 🔜 |
 | 5 | RGPD y AI Act: anonimización de PII, auditoría, modelo local; app iOS (SwiftUI) para técnicos | 🔜 |
@@ -64,7 +64,9 @@ cp .env.example .env        # pon tu LLM_API_KEY de Mistral
 docker compose up --build
 ```
 
-### Opción B — Local, Qdrant en memoria
+Docker levanta la API, Qdrant 1.20 y PostgreSQL 19.
+
+### Opción B — Local, Qdrant en memoria y SQLite
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate   # requiere Python 3.12+
@@ -72,6 +74,8 @@ make install
 cp .env.example .env        # pon tu LLM_API_KEY
 make dev                    # http://localhost:8000/docs
 ```
+
+¿Quieres Qdrant y PostgreSQL reales pero la API con recarga automática? `make infra` y en `.env`: `QDRANT_URL=http://localhost:6333` y `DATABASE_URL=postgresql+psycopg://hyperassist:<tu clave>@localhost:5432/hyperassist`.
 
 ¿Sin clave? `make demo` arranca con el proveedor `fake` (respuestas extractivas, coste 0).
 
@@ -104,6 +108,51 @@ Prueba el control de acceso: pregunta "¿Cuánto cobramos la hora de oficial?" c
 
 La tarifa de ejemplo se basa en el coste de mano de obra de la *Base de precios de la construcción de Extremadura 2026* (Junta de Extremadura) y en rangos de mercado de 2026.
 
+## Agente de presupuestos (fase 2)
+
+El jefe de obra describe la obra en lenguaje natural y el agente prepara un **borrador de presupuesto**:
+
+```bash
+curl -s -X POST localhost:8000/agent/presupuesto \
+  -H "X-API-Key: demo-jefe-obra" -H "Content-Type: application/json" \
+  -d '{"descripcion": "Reforma integral de un piso de 90 m² en Plasencia, 2 baños, aire acondicionado en el salón. El cliente pide un 8 % de descuento."}'
+```
+
+```mermaid
+sequenceDiagram
+    participant J as Jefe de obra
+    participant A as Agente (LLM)
+    participant D as buscar_documentacion (RAG)
+    participant C as calcular_circuitos (ITC-BT-25)
+    participant P as consultar_precios (SQL)
+    participant B as calcular_presupuesto (Decimal)
+    J->>A: "Piso de 90 m², 2 baños, aire acondicionado..."
+    A->>D: criterios internos de estimación
+    D-->>A: 1 luz/6 m², 1 toma/5 m², partidas obligatorias...
+    A->>C: superficie, puntos, aire_acondicionado=true
+    C-->>A: electrificación elevada, C1…C9, 2 diferenciales
+    A->>P: catálogo de precios
+    P-->>A: códigos y precios vigentes
+    A->>B: líneas (código, cantidad), descuento 8 %
+    B-->>A: importes, IVA, requiere_aprobacion=true
+    A-->>J: resumen + supuestos + advertencias
+```
+
+La respuesta incluye el desglose de circuitos, las líneas del presupuesto con importes, los supuestos que ha hecho el agente, avisos (descuento que requiere aprobación de dirección, IVA reducido...), las fuentes consultadas, la **traza de herramientas** (qué se llamó, con qué argumentos, cuánto tardó) y el coste en tokens. Cada presupuesto completo se guarda en la tabla `presupuestos` para auditoría.
+
+### Decisiones de diseño del agente
+
+| Decisión | Por qué |
+|---|---|
+| **El LLM decide, el código calcula** | El modelo interpreta la petición y elige herramientas; el grado de electrificación, los circuitos y los diferenciales salen de `app/agent/electrical.py` (ITC-BT-25 como código testeado) y los importes de `app/agent/budget.py` con `Decimal`. La API devuelve esos resultados tal cual: el modelo no puede alterar una cifra. |
+| **Bucle de agente propio** (~80 líneas) en lugar de LangChain/CrewAI | Transparente, sin dependencias, fácil de testear y de depurar. El patrón es el mismo (razonar → herramienta → observar); si el flujo crece (aprobación humana, ramas, persistencia) se migraría a LangGraph. |
+| **Esquemas de herramientas generados desde Pydantic** | Una sola definición sirve para validar argumentos y para describir la herramienta al modelo. |
+| **Los errores vuelven al modelo como datos** | Un código inexistente o un IVA no permitido no rompen la petición: el agente recibe el error y se corrige en el siguiente paso. |
+| **El LLM nunca escribe SQL** | Solo llama a consultas parametrizadas. Sin riesgo de inyección ni de consultas destructivas. |
+| **Catálogo como fuente única + test de coherencia** | `data/catalog/precios_2026.yaml` alimenta la base de datos; un test comprueba que el documento de tarifa que consulta el RAG dice lo mismo. |
+| **Control de acceso** | Los técnicos no pueden presupuestar ni ver precios (403); la búsqueda documental del agente respeta el rol del usuario. |
+| **Borrador con revisión humana** | Toda respuesta lleva el aviso de revisión por un jefe de obra y marca `requiere_aprobacion` si el descuento supera el 5 %. |
+
 ### Endpoints
 
 | Método | Ruta | Rol | Descripción |
@@ -112,6 +161,8 @@ La tarifa de ejemplo se basa en el coste de mano de obra de la *Base de precios 
 | GET | `/me` | cualquiera | Usuario y rol de la API key |
 | POST | `/ask` | cualquiera | Pregunta → respuesta citada + coste y latencia |
 | GET | `/search?q=` | cualquiera | Solo recuperación (sin LLM): depurar el RAG sin coste |
+| GET | `/precios?texto=` | jefe de obra, administración, dirección | Catálogo de precios vigente |
+| POST | `/agent/presupuesto` | jefe de obra, administración, dirección | Agente de presupuestos |
 | POST | `/admin/ingest` | dirección | Reindexa `data/docs/` (idempotente) |
 | GET | `/metrics` | dirección | Peticiones, tokens, coste total/medio, latencia p50/p95 |
 
@@ -150,17 +201,19 @@ app/
 ├── config.py          # configuración por entorno
 ├── security.py        # API keys y roles
 ├── observability.py   # logs JSON y métricas
+├── agent/             # agente: bucle, herramientas, reglas ITC-BT-25, cálculo de presupuesto
 ├── llm/               # proveedores (Mistral/OpenAI/Ollama/fake), precios
 └── rag/               # texto, chunking, vectores dispersos, Qdrant, ingesta, pipeline
 prompts/               # prompts versionados
 data/docs/             # documentación de la empresa ficticia
+data/catalog/          # catálogo de precios (fuente única de la BD)
 evals/                 # conjunto etiquetado y evaluación de recuperación
 tests/
 ```
 
 ## Versiones (revisadas el 1 de diciembre de 2026)
 
-Python 3.12+ · FastAPI 0.165 · Pydantic 2.14 · qdrant-client 1.20 · Qdrant 1.20 · Mistral Small 4 (`mistral-small-latest`) y `mistral-embed`. Los precios de `app/llm/pricing.py` son los de la tarifa estándar de Mistral a esa fecha.
+Python 3.12+ · FastAPI 0.165 · Pydantic 2.14 · SQLAlchemy 2.1 · PostgreSQL 19 · qdrant-client 1.20 · Qdrant 1.20 · Mistral Small 4 (`mistral-small-latest`) y `mistral-embed`. Los precios de `app/llm/pricing.py` son los de la tarifa estándar de Mistral a esa fecha.
 
 ## Aviso
 
