@@ -35,7 +35,7 @@ def test_admin_endpoints_require_direccion(client):
     assert client.post("/admin/ingest", headers=headers("administracion")).status_code == 403
     r = client.get("/metrics", headers=headers("direccion"))
     assert r.status_code == 200
-    assert "latency_ms" in r.json()
+    assert "latencia_ms" in r.json() and r.json()["peticiones"] >= 1
 
 
 def test_reingest_is_idempotent(client):

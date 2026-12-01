@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     extraction_prompt_version: str = "extraccion_documentos_v1"
     ocr_enabled: bool = False  # PDFs escaneados con Mistral OCR (4 $ / 1.000 páginas)
 
+    # --- LLMOps ----------------------------------------------------------------
+    small_model: str = "ministral-8b-latest"  # vacío = router desactivado
+    cache_enabled: bool = True
+    cache_threshold: float = 0.95
+    cache_ttl_hours: int = 24 * 7
+
     log_level: str = "INFO"
 
 

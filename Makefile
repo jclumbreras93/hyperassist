@@ -1,4 +1,4 @@
-.PHONY: install dev test lint eval up down demo infra
+.PHONY: install dev test lint eval eval-answers up down demo infra observability
 
 install:
 	pip install -e ".[dev]"
@@ -18,6 +18,9 @@ lint:
 eval:
 	python -m evals.run_retrieval_eval -k 5
 
+eval-answers:  ## Evalúa respuestas con el modelo real + LLM juez y guarda el resultado en evals/results/
+	python -m evals.run_answer_eval --judge
+
 up:
 	docker compose up --build -d
 
@@ -26,3 +29,6 @@ down:
 
 infra:  ## Solo Qdrant + PostgreSQL en Docker (la API la arrancas con make dev)
 	docker compose up -d qdrant postgres
+
+observability:  ## Phoenix (trazas OpenTelemetry) en http://localhost:6006
+	docker compose up -d phoenix

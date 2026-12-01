@@ -37,6 +37,9 @@ class Meta(BaseModel):
     completion_tokens: int
     cost_usd: float
     chunks_retrieved: int
+    route: str | None = None
+    cache_hit: bool = False
+    cache_similarity: float | None = None
 
 
 class AskResponse(BaseModel):

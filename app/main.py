@@ -15,7 +15,10 @@ from app.documents.schemas import ResultadoDocumento
 from app.documents.service import DocumentoDuplicado, TareaNoValida, listar, procesar_documento, resolver_tarea
 from app.llm.base import LLMError
 from app.llm.factory import build_provider
-from app.observability import Metrics, setup_logging
+from app.llmops import store as llmops
+from app.llmops.cache import SemanticCache
+from app.llmops.tracing import TracedProvider, setup_tracing, tracer
+from app.observability import setup_logging
 from app.rag.ingest import ingest_documents, load_documents
 from app.rag.pipeline import RAGPipeline, load_prompt
 from app.rag.store import VectorStore
@@ -28,20 +31,30 @@ log = logging.getLogger("hyperassist")
 async def run_ingest(app: FastAPI) -> dict:
     s = get_settings()
     docs = load_documents(s.docs_dir, all_roles())
-    return await ingest_documents(docs, app.state.llm, app.state.store, s.chunk_size, s.chunk_overlap)
+    result = await ingest_documents(docs, app.state.llm, app.state.store, s.chunk_size, s.chunk_overlap)
+    if app.state.cache:  # la documentación ha cambiado: las respuestas guardadas ya no son fiables
+        await app.state.cache.clear()
+        result["cache"] = "vaciada"
+    return result
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     s = get_settings()
     setup_logging(s.log_level)
-    app.state.llm = build_provider(s)
+    app.state.tracing = setup_tracing()
+    app.state.llm = TracedProvider(build_provider(s))
     app.state.store = VectorStore(s.qdrant_url, s.qdrant_api_key, s.collection, s.embedding_dim)
     await app.state.store.ensure_collection()
+    app.state.cache = None
+    if s.cache_enabled:
+        app.state.cache = SemanticCache(app.state.store.client, f"{s.collection}_cache", s.embedding_dim,
+                                        s.cache_threshold, s.cache_ttl_hours * 3600, local=app.state.store.local)
+        await app.state.cache.ensure()
     app.state.pipeline = RAGPipeline(
-        app.state.llm, app.state.store, load_prompt(s.prompts_dir, s.prompt_version), s.top_k, s.prefetch_k
+        app.state.llm, app.state.store, load_prompt(s.prompts_dir, s.prompt_version), s.top_k, s.prefetch_k,
+        cache=app.state.cache, small_model=s.small_model or None,
     )
-    app.state.metrics = Metrics()
     app.state.engine = db.build_engine(s.resolved_database_url)
     app.state.catalog = db.load_catalog(s.catalog_file)
     db.init_db(app.state.engine, app.state.catalog)
@@ -68,8 +81,9 @@ app = FastAPI(
 
 
 @app.exception_handler(LLMError)
-async def llm_error_handler(_: Request, exc: LLMError) -> JSONResponse:
+async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
     log.error("Error del proveedor LLM: %s", exc)
+    llmops.record(request.app.state.engine, request.url.path, None, ok=False)
     return JSONResponse(status_code=502, content={"detail": "El proveedor de IA no está disponible. Reinténtalo."})
 
 
@@ -81,6 +95,9 @@ async def health(request: Request) -> dict:
         "provider": s.llm_provider,
         "chat_model": s.chat_model,
         "indexed_chunks": await request.app.state.store.count(),
+        "cache_entries": await request.app.state.cache.size() if request.app.state.cache else None,
+        "router_small_model": s.small_model or None,
+        "tracing": request.app.state.tracing,
     }
 
 
@@ -92,7 +109,11 @@ async def me(user: User = Depends(get_current_user)) -> User:
 @app.post("/ask", response_model=AskResponse)
 async def ask(body: AskRequest, request: Request, user: User = Depends(get_current_user)) -> AskResponse:
     response = await request.app.state.pipeline.ask(body.question, user, body.top_k)
-    request.app.state.metrics.record(response.meta)
+    m = response.meta
+    llmops.record(request.app.state.engine, "/ask", user.role, model=m.model, prompt_version=m.prompt_version,
+                  cache_hit=m.cache_hit, route=m.route, prompt_tokens=m.prompt_tokens,
+                  completion_tokens=m.completion_tokens, cost_usd=m.cost_usd, latency_ms=m.latency_ms,
+                  sin_contexto=m.chunks_retrieved == 0)
     log.info(
         "ask",
         extra={"extra_fields": {"user": user.name, "role": user.role, **response.meta.model_dump()}},
@@ -137,7 +158,15 @@ async def budget_agent(
         user=user,
         descuento_max_pct=state.catalog["reglas"]["descuento_max_sin_aprobacion_pct"],
     )
-    response = await state.agent.run(body.descripcion, ctx)
+    with tracer.start_as_current_span("agent.presupuesto") as span:
+        span.set_attribute("hyperassist.role", user.role)
+        response = await state.agent.run(body.descripcion, ctx)
+        span.set_attribute("hyperassist.estado", response.estado)
+        span.set_attribute("hyperassist.herramientas", ",".join(t.herramienta for t in response.traza))
+    m = response.meta
+    llmops.record(state.engine, "/agent/presupuesto", user.role, model=m.model, prompt_version=m.prompt_version,
+                  ok=response.estado == "completo", prompt_tokens=m.prompt_tokens,
+                  completion_tokens=m.completion_tokens, cost_usd=m.cost_usd, latency_ms=m.latency_ms)
     if response.presupuesto:
         detalle = {**response.presupuesto.model_dump(), "circuitos": response.circuitos.model_dump()
                    if response.circuitos else None, "supuestos": response.supuestos,
@@ -167,6 +196,10 @@ async def upload_document(
         raise HTTPException(409, {"detail": str(exc), "documento_id": exc.documento_id}) from exc
     except DocumentoIlegible as exc:
         raise HTTPException(422, str(exc)) from exc
+    m = result.meta
+    llmops.record(state.engine, "/documentos", user.role, model=m["model"], prompt_version=m["prompt_version"],
+                  prompt_tokens=m["prompt_tokens"], completion_tokens=m["completion_tokens"],
+                  cost_usd=m["cost_usd"], latency_ms=m["latency_ms"])
     log.info("documento", extra={"extra_fields": {"user": user.name, "id": result.documento_id,
                                                   "tipo": result.tipo, "estado": result.estado, **result.meta}})
     return result
@@ -226,5 +259,27 @@ async def admin_ingest(request: Request, _: User = Depends(require_role("direcci
 
 
 @app.get("/metrics")
-async def metrics(request: Request, _: User = Depends(require_role("direccion"))) -> dict:
-    return request.app.state.metrics.snapshot()
+async def metrics(
+    request: Request, horas: int = Query(24, ge=1, le=24 * 90), endpoint: str | None = None,
+    _: User = Depends(require_role("direccion")),
+) -> dict:
+    """Peticiones, errores, caché, tokens, coste y latencia por ventana de tiempo (persistido en BD)."""
+    return llmops.metrics(request.app.state.engine, horas, endpoint)
+
+
+@app.get("/metrics/degradacion")
+async def degradation(
+    request: Request, endpoint: str | None = None, _: User = Depends(require_role("direccion"))
+) -> dict:
+    """Compara las últimas 24 h con los 7 días anteriores y devuelve alertas (latencia, coste, errores, RAG)."""
+    results = get_settings().prompts_dir.parent / "evals" / "results"
+    return llmops.degradation(request.app.state.engine, endpoint=endpoint, results_dir=results)
+
+
+@app.get("/admin/prompts")
+async def prompts(request: Request, _: User = Depends(require_role("direccion"))) -> dict:
+    """Versiones de prompt activas (el versionado vive en prompts/*.yaml y se registra en cada petición)."""
+    s = get_settings()
+    disponibles = sorted(p.stem for p in s.prompts_dir.glob("*.yaml"))
+    return {"activos": {"rag": s.prompt_version, "agente": s.agent_prompt_version,
+                        "extraccion": s.extraction_prompt_version}, "disponibles": disponibles}

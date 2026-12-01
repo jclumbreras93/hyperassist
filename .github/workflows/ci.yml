@@ -28,6 +28,8 @@ jobs:
         run: pytest -q
       - name: Evaluación de recuperación (quality gate)
         run: python -m evals.run_retrieval_eval -k 5 --min-hit-rate 0.85
+      - name: Evaluación de respuestas (citas correctas y cero fugas de información)
+        run: python -m evals.run_answer_eval --min-citation 0.8 --no-save
 
   docker:
     runs-on: ubuntu-latest

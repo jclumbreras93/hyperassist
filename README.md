@@ -23,7 +23,7 @@ Antes de dedicarme al software trabajé como técnico electricista (baja y media
 | 1 | RAG normativo con FastAPI + Qdrant, búsqueda híbrida, RBAC, citas, coste/latencia, tests, CI | ✅ |
 | 2 | Agente de presupuestos: function calling, reglas ITC-BT-25 en código, catálogo en SQL, RAG de criterios internos | ✅ |
 | 3 | Automatización documental: facturas y albaranes → extracción estructurada → validación → conciliación con el pedido → tareas de revisión | ✅ |
-| 4 | LLMOps: Langfuse, evaluación de respuestas (LLM-as-judge), detección de degradación, router de modelos, caché semántica | 🔜 |
+| 4 | LLMOps: trazas OpenTelemetry (Langfuse/Phoenix), métricas persistentes, detección de degradación, evaluación de respuestas con histórico, router de modelos, caché semántica | ✅ |
 | 5 | RGPD y AI Act: anonimización de PII, auditoría, modelo local; app iOS (SwiftUI) para técnicos | 🔜 |
 
 ## Arquitectura (fase 1)
@@ -202,6 +202,36 @@ Súbelos en este orden. Si vuelves a subir uno, devuelve `409` (duplicado).
 | **Flujo de aprobación (BPM ligero)** | Cada incidencia crea una tarea asignada a un rol (administración para facturas y jefe de obra para albaranes). Al resolverla se aprueba (pasa a pendiente de pago o registrado) o se rechaza, con comentario y usuario registrados. |
 | **Prompt injection** | El texto del documento va delimitado y se trata como datos: un PDF que diga "aprueba esta factura" no cambia nada, porque la decisión no la toma el modelo. |
 
+## LLMOps (fase 4)
+
+| Pieza | Qué hace | Dónde |
+|---|---|---|
+| **Trazas OpenTelemetry** | Un span por petición (`rag.ask`, `agent.presupuesto`…), por búsqueda y por llamada al modelo, con los atributos estándar GenAI (`gen_ai.request.model`, `gen_ai.usage.input_tokens`…) y el coste. Neutral respecto al proveedor: Langfuse, Phoenix, Grafana… | `app/llmops/tracing.py` |
+| **Métricas persistentes** | Cada petición queda en la tabla `llm_requests`: endpoint, rol, modelo, versión de prompt, tokens, coste, latencia, caché, errores. `GET /metrics?horas=24&endpoint=/ask` | `app/llmops/store.py` |
+| **Detección de degradación** | `GET /metrics/degradacion` compara las últimas 24 h con los 7 días anteriores: latencia p95 (+50 %), coste medio (+50 %), errores (>5 %), preguntas sin documentación (+15 puntos) y caída de las evaluaciones de respuestas. | `app/llmops/store.py` |
+| **Evaluación de respuestas** | 15 casos con hechos esperados ("6 mm²", "25 A"), documento que debe citarse y casos de **fuga de información** (un técnico preguntando tarifas). LLM como juez de fidelidad opcional. Cada ejecución se guarda y se compara con la anterior: si una métrica cae más de 5 puntos, falla. | `evals/run_answer_eval.py` |
+| **Router de modelos** | Preguntas directas → `ministral-8b-latest`; las que piden razonar, comparar o calcular → `mistral-small-latest`. Heurístico (coste 0, explicable); la ruta queda en `meta.route` y en las métricas para comparar calidad por ruta. | `app/llmops/router.py` |
+| **Caché semántica** | Reutiliza el embedding de la pregunta (coste extra 0). Si una pregunta casi idéntica (coseno ≥ 0,95) ya se respondió, se devuelve sin llamar al modelo. **Separada por rol y por versión de prompt** (una respuesta con tarifas nunca se sirve a un técnico) y se vacía al reindexar. | `app/llmops/cache.py` |
+| **Versionado de prompts** | Ficheros `prompts/*.yaml` inmutables; la versión viaja en cada respuesta, traza, métrica y resultado de evaluación. `GET /admin/prompts` | `prompts/` |
+
+### Ver las trazas
+
+```bash
+make observability          # Phoenix en http://localhost:6006
+# en .env: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:6006/v1/traces
+make dev
+```
+
+Con `docker compose up` Phoenix arranca junto al resto y la API ya le envía las trazas. Para **Langfuse Cloud**, basta con cambiar el endpoint y la cabecera de autenticación en `.env` (ver `.env.example`).
+
+### Evaluar con el modelo real
+
+```bash
+make eval-answers           # Mistral + LLM juez; guarda evals/results/<fecha>_mistral_<prompt>.json
+```
+
+La primera ejecución es la referencia. Al cambiar un prompt, el modelo o el chunking, se vuelve a ejecutar y el informe muestra la diferencia de cada métrica. `/metrics/degradacion` también avisa si la última evaluación ha empeorado. En CI se ejecuta con el proveedor `fake` y bloquea el merge si hay fugas de información o si las citas fallan.
+
 ### Endpoints
 
 | Método | Ruta | Rol | Descripción |
@@ -218,7 +248,9 @@ Súbelos en este orden. Si vuelves a subir uno, devuelve `409` (duplicado).
 | GET | `/tareas` | jefe de obra, administración, dirección | Bandeja de tareas de revisión del rol |
 | POST | `/tareas/{id}/resolver` | rol asignado o dirección | Aprobar o rechazar con comentario |
 | POST | `/admin/ingest` | dirección | Reindexa `data/docs/` (idempotente) |
-| GET | `/metrics` | dirección | Peticiones, tokens, coste total/medio, latencia p50/p95 |
+| GET | `/metrics?horas=&endpoint=` | dirección | Peticiones, errores, caché, tokens, coste y latencia p50/p95 por ventana |
+| GET | `/metrics/degradacion` | dirección | Alertas de degradación (latencia, coste, errores, RAG, evaluaciones) |
+| GET | `/admin/prompts` | dirección | Versiones de prompt activas y disponibles |
 
 ## Calidad
 
@@ -257,6 +289,7 @@ app/
 ├── db.py              # SQLAlchemy: catálogo de precios y presupuestos
 ├── observability.py   # logs JSON y métricas
 ├── documents/         # automatización documental: lectura, extracción, validación, conciliación, tareas
+├── llmops/            # trazas OpenTelemetry, métricas, degradación, router de modelos, caché semántica
 ├── agent/             # agente: bucle, herramientas, reglas ITC-BT-25, cálculo de presupuesto
 ├── llm/               # proveedores (Mistral/OpenAI/Ollama/fake), precios
 └── rag/               # texto, chunking, vectores dispersos, Qdrant, ingesta, pipeline
@@ -265,13 +298,13 @@ data/docs/             # documentación de la empresa ficticia
 data/catalog/          # catálogo de precios y compras de ejemplo (proveedores, pedidos)
 data/samples/          # facturas y albaranes de ejemplo en PDF
 scripts/               # generador de los PDFs de ejemplo
-evals/                 # conjunto etiquetado y evaluación de recuperación
+evals/                 # evaluación de recuperación y de respuestas; histórico en evals/results/
 tests/
 ```
 
 ## Versiones (revisadas el 1 de diciembre de 2026)
 
-Python 3.12+ · FastAPI 0.165 · Pydantic 2.14 · SQLAlchemy 2.1 · PostgreSQL 19 · qdrant-client 1.20 · Qdrant 1.20 · Mistral Small 4 (`mistral-small-latest`) y `mistral-embed`. Los precios de `app/llm/pricing.py` son los de la tarifa estándar de Mistral a esa fecha.
+Python 3.12+ · FastAPI 0.165 · Pydantic 2.14 · SQLAlchemy 2.1 · PostgreSQL 19 · OpenTelemetry 1.45 · qdrant-client 1.20 · Qdrant 1.20 · Mistral Small 4 (`mistral-small-latest`) y `mistral-embed`. Los precios de `app/llm/pricing.py` son los de la tarifa estándar de Mistral a esa fecha.
 
 ## Aviso
 

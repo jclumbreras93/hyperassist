@@ -36,7 +36,8 @@ class FakeProvider:
         tokens = sum(len(t.split()) for t in texts)
         return EmbeddingResult([self._vector(t) for t in texts], Usage(self.embedding_model, tokens))
 
-    async def chat(self, messages, *, json_mode=False, temperature=None, max_tokens=None, tools=None) -> ChatResult:
+    async def chat(self, messages, *, json_mode=False, temperature=None, max_tokens=None, tools=None,
+                   model=None) -> ChatResult:
         if tools:
             return self._agent_step(messages)
         if "EXTRACCION_DOCUMENTO" in messages[0]["content"]:
@@ -44,14 +45,19 @@ class FakeProvider:
         prompt = messages[-1]["content"]
         sources = SOURCE_RE.findall(prompt)
         if sources:
-            sid, text = sources[0]
-            first = re.split(r"(?<=[.!?])\s", text.strip(), maxsplit=1)[0]
-            payload = {"answer": f"{first} [{sid}]", "cited_sources": [sid], "confidence": "media"}
+            # Respuesta extractiva: la frase de las fuentes que más palabras comparte con la pregunta.
+            question = set(tokenize(prompt.rsplit("</sources>", 1)[-1]))
+            best = max(
+                ((sid, sent) for sid, text in sources for sent in re.split(r"(?<=[.!?])\s+|\n+", text) if sent.strip()),
+                key=lambda x: len(question & set(tokenize(x[1]))),
+            )
+            sid, sentence = best
+            payload = {"answer": f"{sentence.strip()} [{sid}]", "cited_sources": [sid], "confidence": "media"}
         else:
             payload = {"answer": "No dispongo de información suficiente.", "cited_sources": [],
                        "confidence": "baja"}
         content = json.dumps(payload, ensure_ascii=False) if json_mode else payload["answer"]
-        usage = Usage(self.chat_model, len(prompt.split()), len(content.split()))
+        usage = Usage(model or self.chat_model, len(prompt.split()), len(content.split()))
         return ChatResult(content, usage)
 
     async def aclose(self) -> None:

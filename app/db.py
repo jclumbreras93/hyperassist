@@ -122,6 +122,28 @@ tareas = Table(
 )
 
 
+# --- LLMOps (fase 4): una fila por petición a la API que usa IA --------------------
+
+llm_requests = Table(
+    "llm_requests",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("creado", DateTime(timezone=True), nullable=False, index=True),
+    Column("endpoint", String(50), nullable=False, index=True),
+    Column("rol", String(30)),
+    Column("model", String(60)),
+    Column("prompt_version", String(60)),
+    Column("ok", Integer, nullable=False),
+    Column("cache_hit", Integer, nullable=False, default=0),
+    Column("route", String(40)),
+    Column("prompt_tokens", Integer, nullable=False, default=0),
+    Column("completion_tokens", Integer, nullable=False, default=0),
+    Column("cost_usd", Numeric(14, 8), nullable=False, default=0),
+    Column("latency_ms", Integer, nullable=False, default=0),
+    Column("sin_contexto", Integer, nullable=False, default=0),
+)
+
+
 def build_engine(url: str) -> Engine:
     if url.startswith("sqlite") and ":memory:" in url:
         # Una única conexión compartida para que la BD en memoria sobreviva entre peticiones.

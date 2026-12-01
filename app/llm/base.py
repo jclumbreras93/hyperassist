@@ -61,6 +61,7 @@ class LLMProvider(Protocol):
         temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[dict] | None = None,
+        model: str | None = None,
     ) -> ChatResult: ...
 
     async def embed(self, texts: list[str]) -> EmbeddingResult: ...

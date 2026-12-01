@@ -77,9 +77,11 @@ class OpenAICompatibleProvider:
         temperature: float | None = None,
         max_tokens: int | None = None,
         tools: list[dict] | None = None,
+        model: str | None = None,
     ) -> ChatResult:
+        model = model or self.chat_model
         payload: dict = {
-            "model": self.chat_model,
+            "model": model,
             "messages": messages,
             "temperature": self.temperature if temperature is None else temperature,
             "max_tokens": max_tokens or self.max_tokens,
@@ -93,7 +95,7 @@ class OpenAICompatibleProvider:
         usage_raw = data.get("usage") or {}
         usage = apply_cost(
             Usage(
-                model=self.chat_model,
+                model=model,
                 prompt_tokens=usage_raw.get("prompt_tokens", 0),
                 completion_tokens=usage_raw.get("completion_tokens", 0),
             )
