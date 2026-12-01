@@ -40,3 +40,4 @@ ignore = ["B008"]  # Depends() en argumentos por defecto es el patrón estándar
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
