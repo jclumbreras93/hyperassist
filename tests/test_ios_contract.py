@@ -98,3 +98,14 @@ def test_fixtures_de_la_app_vigentes():
     for name, swift_type in cases:
         data = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
         assert errors_for(data, swift_type) == [], name
+
+
+def test_usuarios_demo_de_la_app_coinciden_con_el_backend():
+    import yaml
+
+    swift = (ROOT / "ios/Hyperassist/Core/DemoUsers.swift").read_text(encoding="utf-8")
+    app_users = dict(re.findall(r'apiKey: "([\w-]+)",\s*name: "[^"]+",\s*role: \.(\w+)', swift))
+    swift_roles = {"tecnico": "tecnico", "jefeObra": "jefe_obra", "administracion": "administracion",
+                   "direccion": "direccion"}
+    backend = yaml.safe_load((ROOT / "data/users.yaml").read_text(encoding="utf-8"))["users"]
+    assert {k: swift_roles[r] for k, r in app_users.items()} == {u["api_key"]: u["role"] for u in backend}

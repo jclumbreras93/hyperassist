@@ -2,7 +2,12 @@ import SwiftUI
 
 struct LoginView: View {
     @Environment(Session.self) private var session
-    @State private var apiKey = ""
+    @State private var selectedUser: DemoUser? = DemoUser.all.first
+    @State private var customKey = ""
+    @State private var useCustomKey = false
+    @State private var showRolesInfo = false
+
+    private var apiKey: String { useCustomKey ? customKey : (selectedUser?.apiKey ?? "") }
 
     var body: some View {
         @Bindable var session = session
@@ -30,15 +35,39 @@ struct LoginView: View {
                 } header: {
                     Text("Servidor")
                 } footer: {
-                    Text("En el simulador sirve localhost. En un iPhone real usa la IP de tu Mac en la red local, p. ej. http://192.168.1.20:8000")
+                    Text("En el simulador sirve localhost. En un iPhone real usa la IP de tu Mac, p. ej. http://192.168.1.20:8000")
                 }
 
-                Section("API key") {
-                    SecureField("demo-tecnico", text: $apiKey)
-                        .textContentType(.password)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .onSubmit { login() }
+                Section {
+                    if useCustomKey {
+                        SecureField("API key", text: $customKey)
+                            .textContentType(.password)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onSubmit { login() }
+                    } else {
+                        Picker("Usuario", selection: $selectedUser) {
+                            ForEach(DemoUser.all) { user in
+                                Label("\(user.name) · \(user.role.displayName)", systemImage: user.systemImage)
+                                    .tag(Optional(user))
+                            }
+                        }
+                        .pickerStyle(.menu)
+
+                        if let user = selectedUser {
+                            RoleSummary(user: user)
+                        }
+                    }
+                    Toggle("Usar otra API key", isOn: $useCustomKey.animation())
+                } header: {
+                    HStack {
+                        Text("Usuario de demostración")
+                        Spacer()
+                        Button { showRolesInfo = true } label: {
+                            Image(systemName: "info.circle")
+                        }
+                        .accessibilityLabel("Qué puede hacer cada rol")
+                    }
                 }
 
                 Section {
@@ -48,22 +77,94 @@ struct LoginView: View {
                             if session.state == .loggingIn {
                                 ProgressView()
                             } else {
-                                Text("Entrar").bold()
+                                Text(enterTitle).bold()
                             }
                             Spacer()
                         }
                     }
                     .disabled(apiKey.isEmpty || session.state == .loggingIn)
                 } footer: {
-                    Text("Claves de demostración: demo-tecnico, demo-jefe-obra, demo-administracion, demo-direccion. La clave se guarda en el Keychain.")
+                    Text("La clave se guarda en el Keychain del dispositivo.")
                 }
             }
             .navigationTitle("Iniciar sesión")
+            .sheet(isPresented: $showRolesInfo) {
+                RolesInfoSheet(selected: $selectedUser) { useCustomKey = false }
+            }
             .errorAlert($session.errorMessage)
         }
     }
 
+    private var enterTitle: String {
+        if !useCustomKey, let user = selectedUser {
+            return "Entrar como \(user.name)"
+        }
+        return "Entrar"
+    }
+
     private func login() {
-        Task { await session.login(apiKey: apiKey) }
+        let key = apiKey
+        Task { await session.login(apiKey: key) }
+    }
+}
+
+/// Resumen bajo el desplegable: lo principal que puede y no puede hacer el rol.
+private struct RoleSummary: View {
+    let user: DemoUser
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(user.canDo.prefix(2)), id: \.self) { item in
+                Label(item, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
+            if let first = user.cannotDo.first {
+                Label(first, systemImage: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Ficha completa de los roles: qué ve, qué no y qué probar en la demo.
+private struct RolesInfoSheet: View {
+    @Binding var selected: DemoUser?
+    let onChoose: @MainActor () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(DemoUser.all) { user in
+                Section {
+                    ForEach(user.canDo, id: \.self) { item in
+                        Label(item, systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    }
+                    ForEach(user.cannotDo, id: \.self) { item in
+                        Label(item, systemImage: "xmark.circle.fill")
+                            .foregroundStyle(.red)
+                    }
+                    Label(user.tryThis, systemImage: "lightbulb")
+                        .foregroundStyle(.orange)
+                    Button("Elegir a \(user.name)") {
+                        selected = user
+                        onChoose()
+                        dismiss()
+                    }
+                    .bold()
+                } header: {
+                    Label("\(user.name) · \(user.role.displayName)", systemImage: user.systemImage)
+                } footer: {
+                    Text("API key: \(user.apiKey)").monospaced()
+                }
+                .font(.callout)
+            }
+            .navigationTitle("Roles de la demo")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Cerrar") { dismiss() } }
+        }
+        .presentationDetents([.large])
     }
 }
