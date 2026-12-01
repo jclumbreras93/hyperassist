@@ -30,7 +30,8 @@ def load_prompt(prompts_dir: Path, version: str) -> dict:
 
 def format_sources(chunks: list[RetrievedChunk]) -> str:
     return "\n".join(
-        f'<source id="S{i}" title="{escape(c.title)}" section="{escape(c.section)}">\n{c.text}\n</source>'
+        f'<source id="S{i}" title="{escape(c.title)}" section="{escape(c.section)}" '
+        f'updated="{escape(c.updated)}">\n{c.text}\n</source>'
         for i, c in enumerate(chunks, start=1)
     )
 
@@ -100,7 +101,7 @@ class RAGPipeline:
         citations = [
             Citation(
                 id=s, doc_id=valid[s].doc_id, title=valid[s].title, section=valid[s].section,
-                source=valid[s].source, snippet=valid[s].text[:280],
+                source=valid[s].source, updated=valid[s].updated, snippet=valid[s].text[:280],
             )
             for s in cited
         ]

@@ -50,8 +50,9 @@ flowchart LR
 | **Salida estructurada validada con Pydantic** + reintento con el error | El modelo devuelve JSON (`answer`, `cited_sources`, `confidence`). Si no valida, se reintenta una vez explicándole el fallo. Las citas se contrastan con las fuentes realmente enviadas: no se aceptan citas inventadas. |
 | **Sin contexto → no se llama al LLM** | Si el rol no tiene documentos relevantes, se responde directamente: coste 0 y cero riesgo de alucinación. |
 | **Capa de proveedores propia** (httpx, formato OpenAI) | Mistral, OpenAI y Ollama comparten formato; cambiar de proveedor es configuración. Reintentos con backoff ante 429/5xx. Mistral por defecto: de los más baratos y alojado en la UE. |
-| **Prompts versionados en ficheros** | `prompts/rag_answer_v1.yaml`. La versión viaja en cada respuesta (`meta.prompt_version`) para poder comparar calidad entre versiones. |
+| **Prompts versionados en ficheros** | `prompts/rag_answer_v2.yaml` (la v1 se conserva para comparar). La versión viaja en cada respuesta (`meta.prompt_version`) para poder comparar calidad entre versiones. |
 | **Proveedor `fake` determinista** | Tests y CI sin red, sin coste y reproducibles. También permite probar la API sin clave. |
+| **Fecha de revisión en cada documento** | Cada documento declara `updated`; la fecha viaja hasta el prompt y hasta las citas. El modelo prioriza la fuente más reciente y distingue la normativa vigente (REBT de 2002) de la reforma en tramitación (p. ej. diferenciales tipo A). |
 | **Evaluación de recuperación como *quality gate*** | `evals/` mide hit rate@k y MRR sobre preguntas etiquetadas; el CI falla si baja del umbral. |
 
 ## Puesta en marcha
@@ -66,7 +67,7 @@ docker compose up --build
 ### Opción B — Local, Qdrant en memoria
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate   # requiere Python 3.12+
 make install
 cp .env.example .env        # pon tu LLM_API_KEY
 make dev                    # http://localhost:8000/docs
@@ -93,7 +94,7 @@ Forma de la respuesta (ejemplo ilustrativo):
   "answer": "Es electrificación elevada, porque hay previsión de aire acondicionado [S1] ... al menos dos diferenciales de 30 mA [S2]",
   "confidence": "alta",
   "citations": [{ "id": "S1", "doc_id": "normativa/itc-bt-25-viviendas", "section": "... > Electrificación elevada", ... }],
-  "meta": { "model": "mistral-small-latest", "prompt_version": "rag_answer_v1",
+  "meta": { "model": "mistral-small-latest", "prompt_version": "rag_answer_v2",
             "latency_ms": 1240, "retrieval_ms": 180, "prompt_tokens": 1650,
             "completion_tokens": 95, "cost_usd": 0.000305, "chunks_retrieved": 5 }
 }
@@ -120,9 +121,9 @@ make lint
 make eval    # hit rate@k y MRR de la recuperación
 ```
 
-El CI (GitHub Actions) ejecuta lint, tests, la evaluación de recuperación con umbral mínimo y el build de la imagen Docker.
+El CI (GitHub Actions, Python 3.12, 3.13 y 3.14) ejecuta lint, tests, la evaluación de recuperación con umbral mínimo y el build de la imagen Docker.
 
-> Con el proveedor `fake` (embeddings léxicos) el hit rate@5 es ~0,94: falla, por ejemplo, "¿Puedo llevarme la **furgoneta** a casa?" frente a un documento que dice "furgonetas". Con embeddings semánticos reales ese caso se resuelve: es justo lo que la evaluación debe hacer visible.
+> Con el proveedor `fake` (embeddings léxicos) el hit rate@5 es 0,95: falla, por ejemplo, "¿Puedo llevarme la **furgoneta** a casa?" frente a un documento que dice "furgonetas". Con embeddings semánticos reales ese caso se resuelve: es justo lo que la evaluación debe hacer visible.
 
 ## Añadir documentos
 
@@ -133,6 +134,7 @@ Coloca un `.md` en `data/docs/<carpeta>/` con front matter:
 title: Procedimiento de trabajos en altura
 access: [tecnico, jefe_obra, direccion]   # o [todos]
 source: Procedimiento interno PRL-05
+updated: 2026-12-01                       # fecha de la última revisión
 ---
 ```
 
@@ -154,6 +156,10 @@ evals/                 # conjunto etiquetado y evaluación de recuperación
 tests/
 ```
 
+## Versiones (revisadas el 1 de diciembre de 2026)
+
+Python 3.12+ · FastAPI 0.165 · Pydantic 2.14 · qdrant-client 1.20 · Qdrant 1.20 · Mistral Small 4 (`mistral-small-latest`) y `mistral-embed`. Los precios de `app/llm/pricing.py` son los de la tarifa estándar de Mistral a esa fecha.
+
 ## Aviso
 
-Los resúmenes normativos son material de ejemplo escrito para la demo. No sustituyen al texto oficial del REBT (RD 842/2002) publicado en el BOE.
+Los resúmenes normativos son material de ejemplo escrito para la demo. No sustituyen al texto oficial del REBT (RD 842/2002) publicado en el BOE. A 1 de diciembre de 2026 la reforma del REBT sigue en tramitación; cuando se publique hay que actualizar `data/docs/normativa/`.

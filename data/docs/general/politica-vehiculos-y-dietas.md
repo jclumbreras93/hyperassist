@@ -2,6 +2,7 @@
 title: Política de vehículos de empresa y dietas
 access: [todos]
 source: Recursos Humanos — política RH-02 (2026)
+updated: 2026-12-01
 ---
 
 # Vehículos de empresa y dietas

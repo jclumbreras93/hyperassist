@@ -2,6 +2,7 @@
 title: Condiciones generales de contratación y cobro
 access: [administracion, direccion]
 source: Dirección financiera — documento interno CF-01 rev. 3
+updated: 2026-12-01
 ---
 
 # Condiciones de contratación

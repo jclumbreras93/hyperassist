@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     docs_dir: Path = ROOT_DIR / "data" / "docs"
     users_file: Path = ROOT_DIR / "data" / "users.yaml"
     prompts_dir: Path = ROOT_DIR / "prompts"
-    prompt_version: str = "rag_answer_v1"
+    prompt_version: str = "rag_answer_v2"
     chunk_size: int = 900
     chunk_overlap: int = 120
     top_k: int = 5

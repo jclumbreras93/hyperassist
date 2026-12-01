@@ -2,6 +2,7 @@
 title: PO-07 Procedimiento de cierre de obra y entrega al cliente
 access: [tecnico, jefe_obra, direccion]
 source: Procedimiento operativo interno PO-07 rev. 2
+updated: 2026-12-01
 ---
 
 # PO-07 — Cierre de obra

@@ -6,6 +6,7 @@ Cada documento declara sus metadatos en un front matter YAML:
     title: Resumen ITC-BT-25
     access: [todos]            # o una lista de roles: [administracion, direccion]
     source: REBT (RD 842/2002)
+    updated: 2026-12-01      # fecha de la última revisión del documento
     ---
 
 Para PDFs se usa un fichero hermano `documento.pdf.yaml` con los mismos campos.
@@ -33,6 +34,7 @@ class Document:
     title: str
     roles: list[str]
     source: str
+    updated: str
     text: str
 
 
@@ -71,6 +73,7 @@ def load_documents(docs_dir: Path, all_roles: list[str]) -> list[Document]:
                 title=meta.get("title", path.stem),
                 roles=_resolve_roles(meta.get("access"), all_roles),
                 source=meta.get("source", ""),
+                updated=str(meta.get("updated", "")),
                 text=body,
             )
         )
@@ -105,6 +108,7 @@ async def ingest_documents(
                         "section": c.section,
                         "text": c.text,
                         "source": doc.source,
+                        "updated": doc.updated,
                         "roles": doc.roles,
                         "chunk_index": c.index,
                     },

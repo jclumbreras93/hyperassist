@@ -22,6 +22,7 @@ class Citation(BaseModel):
     title: str
     section: str
     source: str
+    updated: str = ""
     snippet: str
 
 
@@ -49,6 +50,7 @@ class SearchHit(BaseModel):
     doc_id: str
     title: str
     section: str
+    updated: str = ""
     score: float
     text: str
 

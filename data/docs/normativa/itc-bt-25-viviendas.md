@@ -2,6 +2,7 @@
 title: Guía interna ITC-BT-25 — Instalaciones interiores en viviendas
 access: [todos]
 source: Resumen interno basado en el REBT (RD 842/2002), ITC-BT-25. Verificar siempre en el BOE.
+updated: 2026-12-01
 ---
 
 # ITC-BT-25 — Número de circuitos y características

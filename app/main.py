@@ -93,7 +93,10 @@ async def search(
 ) -> list[SearchHit]:
     """Solo recuperación (sin LLM): útil para depurar el RAG sin coste de generación."""
     chunks, _ = await request.app.state.pipeline.retrieve(q, user.role, top_k)
-    return [SearchHit(doc_id=c.doc_id, title=c.title, section=c.section, score=c.score, text=c.text) for c in chunks]
+    return [
+        SearchHit(doc_id=c.doc_id, title=c.title, section=c.section, updated=c.updated, score=c.score, text=c.text)
+        for c in chunks
+    ]
 
 
 @app.post("/admin/ingest")

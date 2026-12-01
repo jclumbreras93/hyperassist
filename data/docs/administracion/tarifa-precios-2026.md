@@ -2,6 +2,7 @@
 title: Tarifa interna de precios 2026
 access: [jefe_obra, administracion, direccion]
 source: Dirección comercial — tarifa vigente desde el 1 de enero de 2026 (precios sin IVA)
+updated: 2026-01-01
 ---
 
 # Tarifa interna 2026

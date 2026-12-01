@@ -2,6 +2,7 @@
 title: Verificaciones y medidas antes de emitir el certificado (CIE)
 access: [todos]
 source: Criterios internos basados en ITC-BT-19, ITC-BT-18 y ITC-BT-05 del REBT.
+updated: 2026-12-01
 ---
 
 # Verificaciones previas a la puesta en servicio

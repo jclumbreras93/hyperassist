@@ -2,6 +2,7 @@
 title: Guía interna ITC-BT-27 — Locales con bañera o ducha
 access: [todos]
 source: Resumen interno basado en el REBT (RD 842/2002), ITC-BT-27. Verificar siempre en el BOE.
+updated: 2026-12-01
 ---
 
 # ITC-BT-27 — Baños y duchas

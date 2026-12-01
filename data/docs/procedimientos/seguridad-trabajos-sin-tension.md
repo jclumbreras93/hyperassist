@@ -2,6 +2,7 @@
 title: PRL-03 Procedimiento de trabajos sin tensión
 access: [tecnico, jefe_obra, direccion]
 source: Procedimiento interno PRL-03 rev. 4, basado en el RD 614/2001.
+updated: 2026-12-01
 ---
 
 # PRL-03 — Trabajos sin tensión

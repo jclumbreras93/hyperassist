@@ -19,6 +19,7 @@ class RetrievedChunk:
     section: str
     text: str
     source: str
+    updated: str
     score: float
 
 
@@ -95,6 +96,7 @@ class VectorStore:
                 section=p.payload.get("section", ""),
                 text=p.payload["text"],
                 source=p.payload.get("source", ""),
+                updated=p.payload.get("updated", ""),
                 score=round(p.score, 4),
             )
             for p in result.points
