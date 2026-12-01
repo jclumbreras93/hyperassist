@@ -18,3 +18,5 @@
 {"question": "¿Puedo llevarme la furgoneta a casa?", "role": "tecnico", "expected_doc": "general/politica-vehiculos-y-dietas"}
 {"question": "¿Ya es obligatorio instalar diferenciales tipo A en viviendas?", "role": "tecnico", "expected_doc": "normativa/rebt-novedades-en-tramitacion"}
 {"question": "¿Qué reglamento de baja tensión está en vigor ahora mismo?", "role": "jefe_obra", "expected_doc": "normativa/rebt-novedades-en-tramitacion"}
+{"question": "¿Un diferencial cuenta como circuito?", "role": "jefe_obra", "expected_doc": "normativa/conceptos-cuadro-y-circuitos"}
+{"question": "¿Qué protege un PIA y qué protege un diferencial?", "role": "tecnico", "expected_doc": "normativa/conceptos-cuadro-y-circuitos"}

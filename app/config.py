@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     # SQLite por defecto; en Docker: postgresql+psycopg://usuario:clave@postgres:5432/hyperassist
     database_url: str = ""
     catalog_file: Path = ROOT_DIR / "data" / "catalog" / "precios_2026.yaml"
-    agent_prompt_version: str = "agente_presupuestos_v3"
+    agent_prompt_version: str = "agente_presupuestos_v4"
     agent_max_steps: int = 10
 
     log_level: str = "INFO"

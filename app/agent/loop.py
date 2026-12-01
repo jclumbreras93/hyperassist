@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.agent.budget import Presupuesto
 from app.agent.electrical import ResultadoCircuitos
+from app.agent.review import Revision
 from app.agent.tools import TOOLS, ToolContext, execute_tool
 from app.llm.base import LLMProvider, Usage
 
@@ -23,7 +24,8 @@ log = logging.getLogger(__name__)
 
 
 NUDGE = ("Ya tienes el cálculo de circuitos. Llama ahora a calcular_presupuesto con los códigos del catálogo "
-         "y las cantidades, y después responde con el JSON final.")
+         "y las cantidades (corrigiendo los errores de la revisión técnica, si los hay), y después responde "
+         "con el JSON final.")
 
 
 class AgentFinal(BaseModel):
@@ -52,12 +54,13 @@ class AgentMeta(BaseModel):
 
 
 class BudgetResponse(BaseModel):
-    estado: str  # "completo" | "incompleto"
+    estado: str  # "completo" | "con_errores" | "incompleto"
     resumen: str
     supuestos: list[str]
     advertencias: list[str]
     circuitos: ResultadoCircuitos | None
     presupuesto: Presupuesto | None
+    revision: Revision | None = None
     presupuesto_id: int | None = None
     fuentes: list[dict]
     traza: list[TraceStep]
@@ -85,7 +88,9 @@ class BudgetAgent:
         final: AgentFinal | None = None
 
         for step in range(1, self.max_steps + 1):
-            if step >= self.max_steps - 1 and ctx.state.circuitos and not ctx.state.presupuesto:
+            if step >= self.max_steps - 1 and ctx.state.circuitos and not (
+                ctx.state.presupuesto and ctx.state.revision and ctx.state.revision.ok
+            ):
                 # Red de seguridad: si el agente se entretiene, se le pide cerrar el presupuesto.
                 messages.append({"role": "user", "content": NUDGE})
             result = await self.llm.chat(messages, tools=self.tool_schemas, temperature=0)
@@ -119,15 +124,19 @@ class BudgetAgent:
             advertencias += state.presupuesto.avisos
         if state.circuitos:
             advertencias += [a for a in state.circuitos.avisos if a not in advertencias]
+        if state.revision and not state.revision.ok:
+            advertencias += [f"Revisión técnica: {c.detalle}" for c in state.revision.errores]
         advertencias.append("Borrador generado con IA: debe revisarlo un jefe de obra antes de enviarlo al cliente.")
 
         return BudgetResponse(
-            estado="completo" if state.presupuesto else "incompleto",
+            estado=("completo" if state.revision and state.revision.ok else "con_errores")
+            if state.presupuesto else "incompleto",
             resumen=final.resumen,
             supuestos=final.supuestos,
             advertencias=advertencias,
             circuitos=state.circuitos,
             presupuesto=state.presupuesto,
+            revision=state.revision,
             fuentes=state.fuentes,
             traza=trace,
             meta=AgentMeta(

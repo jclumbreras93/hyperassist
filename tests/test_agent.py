@@ -11,6 +11,7 @@ def test_agente_genera_presupuesto_completo(client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["estado"] == "completo"
+    assert body["revision"]["ok"] is True
     assert body["presupuesto_id"] is not None
     assert body["circuitos"]["grado"] == "elevada"
     codigos = {ln["codigo"] for ln in body["presupuesto"]["lineas"]}
@@ -94,7 +95,9 @@ async def _distracted():
                 args = {"superficie_m2": 80, "puntos_luz": 14, "tomas_uso_general": 16, "tomas_bano_cocina": 4}
                 return ChatResult("", usage, [ToolCall("c1", "calcular_circuitos", json.dumps(args))])
             if messages[-1]["content"] == NUDGE:
-                lineas = [{"codigo": "CGP-BAS", "cantidad": 1}, {"codigo": "CIE", "cantidad": 1}]
+                lineas = [{"codigo": c, "cantidad": q} for c, q in
+                          [("PL-SEN", 14), ("TC-16", 20), ("TC-25", 1), ("TC-C4", 3), ("CGP-BAS", 1),
+                           ("TT-PICA", 1), ("CIE", 1)]]
                 return ChatResult("", usage, [ToolCall(f"c{self.n}", "calcular_presupuesto",
                                                        json.dumps({"lineas": lineas}))])
             if messages[-1].get("name") == "calcular_presupuesto":
@@ -109,4 +112,55 @@ async def _distracted():
                       state=AgentState())
     res = await agent.run("piso de 80 m²", ctx)
     assert res.estado == "completo"
-    assert res.presupuesto.total == round((320 + 150) * 1.21, 2)
+    assert res.revision.ok
+    subtotal = 14 * 42 + 20 * 40 + 75 + 3 * 55 + 320 + 140 + 150
+    assert res.presupuesto.total == round(subtotal * 1.21, 2)
+
+
+def test_agente_se_autocorrige_con_la_revision_tecnica():
+    """Reproduce el fallo real: el modelo añade un DIF-A que sobra, la revisión lo detecta y lo corrige."""
+    asyncio.run(_self_correct())
+
+
+async def _self_correct():
+    from app.agent.loop import BudgetAgent
+    from app.agent.tools import AgentState, ToolContext
+    from app.db import build_engine, init_db, load_catalog
+    from app.llm.base import ChatResult, ToolCall, Usage
+    from app.schemas import User
+    from tests.test_budget import ROOT
+
+    base = [("PL-SEN", 15), ("TC-16", 23), ("TC-25", 1), ("TC-C4", 3), ("CGP-ELE", 1), ("CIR-CLIMA", 1),
+            ("TT-PICA", 1), ("CIE", 1)]
+
+    class SloppyLLM:
+        chat_model = "stub"
+        calls = 0
+
+        async def chat(self, messages, **_):
+            usage = Usage("stub", 10, 5)
+            last = messages[-1]
+            if last["role"] == "user":
+                args = {"superficie_m2": 90, "puntos_luz": 15, "tomas_uso_general": 18, "tomas_bano_cocina": 5,
+                        "aire_acondicionado": True}
+                return ChatResult("", usage, [ToolCall("a1", "calcular_circuitos", json.dumps(args))])
+            if last.get("name") == "calcular_circuitos":  # primer intento: con un diferencial de más
+                lineas = [{"codigo": c, "cantidad": q} for c, q in base + [("DIF-A", 1)]]
+                return ChatResult("", usage, [ToolCall("a2", "calcular_presupuesto", json.dumps({"lineas": lineas}))])
+            result = json.loads(last["content"])
+            if not result["revision_tecnica"]["ok"]:
+                SloppyLLM.calls += 1
+                lineas = [{"codigo": c, "cantidad": q} for c, q in base]
+                return ChatResult("", usage, [ToolCall("a3", "calcular_presupuesto", json.dumps({"lineas": lineas}))])
+            return ChatResult('{"resumen": "ok"}', usage)
+
+    catalog = load_catalog(ROOT / "data" / "catalog" / "precios_2026.yaml")
+    engine = build_engine("sqlite:///:memory:")
+    init_db(engine, catalog)
+    agent = BudgetAgent(SloppyLLM(), {"system": "{catalogo}", "version": "t"}, catalog)
+    ctx = ToolContext(engine=engine, pipeline=None, user=User(name="t", role="jefe_obra"), descuento_max_pct=5,
+                      state=AgentState())
+    res = await agent.run("piso de 90 m² con aire", ctx)
+    assert SloppyLLM.calls == 1, "la revisión debe haber detectado el DIF-A sobrante"
+    assert res.estado == "completo" and res.revision.ok
+    assert "DIF-A" not in {ln.codigo for ln in res.presupuesto.lineas}

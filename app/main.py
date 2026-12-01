@@ -135,7 +135,8 @@ async def budget_agent(
     response = await state.agent.run(body.descripcion, ctx)
     if response.presupuesto:
         detalle = {**response.presupuesto.model_dump(), "circuitos": response.circuitos.model_dump()
-                   if response.circuitos else None, "supuestos": response.supuestos}
+                   if response.circuitos else None, "supuestos": response.supuestos,
+                   "revision": response.revision.model_dump() if response.revision else None}
         response.presupuesto_id = db.save_budget(state.engine, user.name, user.role, body.descripcion, detalle)
     log.info("agent", extra={"extra_fields": {"user": user.name, "role": user.role, "estado": response.estado,
                                               "pasos": response.meta.pasos, "cost_usd": response.meta.cost_usd,

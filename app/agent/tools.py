@@ -16,6 +16,7 @@ from sqlalchemy.engine import Engine
 from app import db
 from app.agent.budget import CodigoDesconocido, Presupuesto, PresupuestoIn, calcular_presupuesto
 from app.agent.electrical import ResultadoCircuitos, ViviendaInput, calcular_circuitos
+from app.agent.review import Revision, revisar
 from app.rag.pipeline import RAGPipeline
 from app.schemas import User
 
@@ -38,6 +39,7 @@ class AgentState:
 
     circuitos: ResultadoCircuitos | None = None
     presupuesto: Presupuesto | None = None
+    revision: Revision | None = None
     fuentes: list[dict] = field(default_factory=list)
 
 
@@ -105,8 +107,17 @@ async def _documentacion(args: BusquedaIn, ctx: ToolContext) -> dict:
 
 async def _presupuesto(args: PresupuestoIn, ctx: ToolContext) -> dict:
     catalogo = db.prices_by_code(ctx.engine, [ln.codigo for ln in args.lineas])
-    ctx.state.presupuesto = calcular_presupuesto(args, catalogo, ctx.descuento_max_pct)
-    return ctx.state.presupuesto.model_dump()
+    presupuesto = calcular_presupuesto(args, catalogo, ctx.descuento_max_pct)
+    revision = revisar(presupuesto, ctx.state.circuitos)
+    ctx.state.presupuesto, ctx.state.revision = presupuesto, revision
+    out = presupuesto.model_dump()
+    out["revision_tecnica"] = {
+        "ok": revision.ok,
+        "errores": [c.detalle for c in revision.errores],
+        "instruccion": "Presupuesto revisado sin errores: responde con el JSON final." if revision.ok
+        else "Corrige las líneas indicadas y vuelve a llamar a calcular_presupuesto.",
+    }
+    return out
 
 
 TOOLS: dict[str, Tool] = {
@@ -123,8 +134,9 @@ TOOLS: dict[str, Tool] = {
              "Busca en la normativa y en los procedimientos internos (criterios de estimación, IVA, descuentos...).",
              BusquedaIn, _documentacion),
         Tool("calcular_presupuesto",
-             "Calcula el presupuesto final a partir de códigos del catálogo y cantidades. Aplica descuento e IVA "
-             "y comprueba si el descuento necesita aprobación. Es la ÚNICA forma válida de obtener importes.",
+             "Calcula el presupuesto final a partir de códigos del catálogo y cantidades. Aplica descuento e IVA, "
+             "comprueba si el descuento necesita aprobación y hace una revisión técnica contra los circuitos "
+             "calculados. Es la ÚNICA forma válida de obtener importes.",
              PresupuestoIn, _presupuesto),
     ]
 }
