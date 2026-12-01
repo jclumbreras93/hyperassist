@@ -67,9 +67,7 @@ class FakeProvider:
             banos = int(m.group(1)) if (m := re.search(r"(\d+)\s*baños?", request)) else 1
             args = {
                 "superficie_m2": sup,
-                "puntos_luz": math.ceil(sup / 6),
-                "tomas_uso_general": math.ceil(sup / 5),
-                "tomas_bano_cocina": 3 + banos,
+                "banos": banos,
                 "aire_acondicionado": "aire" in request or "climatiz" in request,
                 "calefaccion_electrica": "calefacc" in request,
                 "secadora": "secadora" in request,

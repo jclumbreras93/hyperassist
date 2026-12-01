@@ -23,6 +23,12 @@ from app.llm.base import LLMProvider, Usage
 log = logging.getLogger(__name__)
 
 
+EXCLUSIONES = [
+    "Ayudas de albañilería (apertura y tapado de rozas, remates y pintura).",
+    "Luminarias, lámparas y aparatos receptores, salvo que se indique lo contrario.",
+    "Tasas de la compañía distribuidora y derechos de acometida.",
+]
+
 NUDGE = ("Ya tienes el cálculo de circuitos. Llama ahora a calcular_presupuesto con los códigos del catálogo "
          "y las cantidades (corrigiendo los errores de la revisión técnica, si los hay), y después responde "
          "con el JSON final.")
@@ -57,6 +63,7 @@ class BudgetResponse(BaseModel):
     estado: str  # "completo" | "con_errores" | "incompleto"
     resumen: str
     supuestos: list[str]
+    exclusiones: list[str] = Field(default_factory=lambda: list(EXCLUSIONES))
     advertencias: list[str]
     circuitos: ResultadoCircuitos | None
     presupuesto: Presupuesto | None
@@ -132,7 +139,7 @@ class BudgetAgent:
             estado=("completo" if state.revision and state.revision.ok else "con_errores")
             if state.presupuesto else "incompleto",
             resumen=final.resumen,
-            supuestos=final.supuestos,
+            supuestos=_merge_supuestos(state.circuitos.estimaciones if state.circuitos else [], final.supuestos),
             advertencias=advertencias,
             circuitos=state.circuitos,
             presupuesto=state.presupuesto,
@@ -157,6 +164,15 @@ class BudgetAgent:
             return AgentFinal.model_validate(json.loads(_strip_fences(content)))
         except (json.JSONDecodeError, ValidationError, TypeError):
             return AgentFinal(resumen=content.strip()[:2000])
+
+
+def _merge_supuestos(calculados: list[str], del_modelo: list[str]) -> list[str]:
+    """Las estimaciones calculadas por código van primero; se descartan las del modelo que hablen de lo mismo."""
+    temas = ("puntos de luz:", "puntos de luz estimados", "tomas de uso general", "tomas c5", "tomas de baño")
+    if not calculados:
+        return del_modelo
+    propios = [s for s in del_modelo if not any(t in s.lower() for t in temas)]
+    return calculados + propios
 
 
 def _strip_fences(text: str) -> str:

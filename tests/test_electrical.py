@@ -73,3 +73,21 @@ def test_partidas_con_diferencial_adicional():
 def test_partidas_basica():
     res = calcular_circuitos(ViviendaInput(superficie_m2=60, puntos_luz=10, tomas_uso_general=12, tomas_bano_cocina=4))
     assert _partidas(res) == {"CGP-BAS": 1}
+
+
+def test_estimacion_exacta_sin_redondeos_de_mas():
+    """Caso real con Mistral: 90 m² / 6 = 15 puntos exactos, el modelo puso 16."""
+    res = calcular_circuitos(ViviendaInput(superficie_m2=90, banos=2, aire_acondicionado=True))
+    assert (res.puntos_luz, res.tomas_uso_general, res.tomas_bano_cocina) == (15, 18, 5)
+    assert res.puntos_luz_conmutados_sugeridos == 3
+    assert len(res.estimaciones) == 3 and "90 m² / 6 = 15" in res.estimaciones[0]
+
+
+def test_redondeo_hacia_arriba_cuando_no_es_exacto():
+    res = calcular_circuitos(ViviendaInput(superficie_m2=91, banos=1))
+    assert (res.puntos_luz, res.tomas_uso_general, res.tomas_bano_cocina) == (16, 19, 4)
+
+
+def test_datos_del_cliente_no_se_estiman():
+    res = calcular_circuitos(ViviendaInput(superficie_m2=90, puntos_luz=20, tomas_uso_general=25, tomas_bano_cocina=6))
+    assert res.estimaciones == [] and res.puntos_luz == 20

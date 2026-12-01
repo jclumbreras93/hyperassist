@@ -24,9 +24,13 @@ PIAS_EN_CUADRO_ELEVADO = 10
 
 class ViviendaInput(BaseModel):
     superficie_m2: float = Field(gt=0, le=2000, description="Superficie útil de la vivienda en m²")
-    puntos_luz: int = Field(ge=1, le=500, description="Número total de puntos de luz")
-    tomas_uso_general: int = Field(ge=1, le=500, description="Tomas de uso general y frigorífico (circuito C2)")
-    tomas_bano_cocina: int = Field(ge=0, le=100, description="Tomas de baño y auxiliares de cocina (circuito C5)")
+    banos: int = Field(default=1, ge=0, le=20, description="Número de baños o aseos")
+    puntos_luz: int | None = Field(default=None, ge=1, le=500,
+                                   description="Puntos de luz. Déjalo vacío si el cliente no lo indica: se estima")
+    tomas_uso_general: int | None = Field(default=None, ge=1, le=500,
+                                          description="Tomas de uso general (C2). Vacío si no se indica: se estima")
+    tomas_bano_cocina: int | None = Field(default=None, ge=0, le=100,
+                                          description="Tomas de baño y cocina (C5). Vacío si no se indica: se estima")
     aire_acondicionado: bool = False
     calefaccion_electrica: bool = False
     secadora: bool = False
@@ -48,6 +52,12 @@ class PartidaSugerida(BaseModel):
 
 
 class ResultadoCircuitos(BaseModel):
+    estimaciones: list[str] = Field(default_factory=list,
+                                    description="Datos estimados con los criterios PC-02 (úsalos como supuestos)")
+    puntos_luz: int
+    puntos_luz_conmutados_sugeridos: int
+    tomas_uso_general: int
+    tomas_bano_cocina: int
     grado: Literal["basica", "elevada"]
     motivos_elevada: list[str]
     potencia_minima_w: int
@@ -69,7 +79,26 @@ def _split(total: int, maximo: int) -> list[int]:
     return [base + (1 if i < resto else 0) for i in range(n)]
 
 
-def calcular_circuitos(v: ViviendaInput) -> ResultadoCircuitos:
+def estimar(v: ViviendaInput) -> tuple[ViviendaInput, list[str]]:
+    """Completa los datos que faltan con los criterios internos PC-02 (aritmética exacta, sin el LLM)."""
+    notas = []
+    datos = v.model_copy()
+    if datos.puntos_luz is None:
+        datos.puntos_luz = max(1, math.ceil(v.superficie_m2 / 6))
+        notas.append(f"Puntos de luz estimados: {v.superficie_m2:g} m² / 6 = {datos.puntos_luz} (criterio PC-02).")
+    if datos.tomas_uso_general is None:
+        datos.tomas_uso_general = max(1, math.ceil(v.superficie_m2 / 5))
+        notas.append(f"Tomas de uso general (C2) estimadas: {v.superficie_m2:g} m² / 5 = {datos.tomas_uso_general} "
+                     "(criterio PC-02).")
+    if datos.tomas_bano_cocina is None:
+        datos.tomas_bano_cocina = 3 + v.banos
+        notas.append(f"Tomas C5 estimadas: 3 en cocina + {v.banos} por baño = {datos.tomas_bano_cocina} "
+                     "(criterio PC-02).")
+    return datos, notas
+
+
+def calcular_circuitos(entrada: ViviendaInput) -> ResultadoCircuitos:
+    v, estimaciones = estimar(entrada)
     motivos = []
     if v.superficie_m2 > 160:
         motivos.append("superficie útil mayor de 160 m²")
@@ -143,6 +172,11 @@ def calcular_circuitos(v: ViviendaInput) -> ResultadoCircuitos:
                       "revisar ampliación del cuadro.")
 
     return ResultadoCircuitos(
+        estimaciones=estimaciones,
+        puntos_luz=v.puntos_luz,
+        puntos_luz_conmutados_sugeridos=round(v.puntos_luz * 0.2),
+        tomas_uso_general=v.tomas_uso_general,
+        tomas_bano_cocina=v.tomas_bano_cocina,
         grado="elevada" if elevada else "basica",
         motivos_elevada=motivos,
         potencia_minima_w=POTENCIA_ELEVADA_W if elevada else POTENCIA_BASICA_W,

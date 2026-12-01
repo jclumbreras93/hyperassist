@@ -138,20 +138,20 @@ sequenceDiagram
     A-->>J: resumen + supuestos + advertencias
 ```
 
-La respuesta incluye el desglose de circuitos, las líneas del presupuesto con importes, la revisión técnica, los supuestos que ha hecho el agente, avisos (descuento que requiere aprobación de dirección, IVA reducido...), las fuentes consultadas, la **traza de herramientas** (qué se llamó, con qué argumentos, cuánto tardó) y el coste en tokens. Cada presupuesto completo se guarda en la tabla `presupuestos` para auditoría.
+La respuesta incluye el desglose de circuitos, las líneas del presupuesto con importes, la revisión técnica, los supuestos (las estimaciones calculadas por código), las exclusiones (albañilería, luminarias, tasas), avisos (descuento que requiere aprobación de dirección, IVA reducido...), las fuentes consultadas, la **traza de herramientas** (qué se llamó, con qué argumentos, cuánto tardó) y el coste en tokens. Cada presupuesto completo se guarda en la tabla `presupuestos` para auditoría.
 
 ### Decisiones de diseño del agente
 
 | Decisión | Por qué |
 |---|---|
-| **El LLM decide, el código calcula** | El modelo interpreta la petición y elige herramientas; el grado de electrificación, los circuitos y los diferenciales salen de `app/agent/electrical.py` (ITC-BT-25 como código testeado) y los importes de `app/agent/budget.py` con `Decimal`. La API devuelve esos resultados tal cual: el modelo no puede alterar una cifra. |
+| **El LLM decide, el código calcula** | El modelo interpreta la petición y elige herramientas; la estimación de puntos (criterios PC-02), el grado de electrificación, los circuitos y los diferenciales salen de `app/agent/electrical.py` (ITC-BT-25 como código testeado) y los importes de `app/agent/budget.py` con `Decimal`. La API devuelve esos resultados tal cual: el modelo no puede alterar una cifra. |
 | **Bucle de agente propio** (~80 líneas) en lugar de LangChain/CrewAI | Transparente, sin dependencias, fácil de testear y de depurar. El patrón es el mismo (razonar → herramienta → observar); si el flujo crece (aprobación humana, ramas, persistencia) se migraría a LangGraph. |
 | **Esquemas de herramientas generados desde Pydantic** | Una sola definición sirve para validar argumentos y para describir la herramienta al modelo. |
 | **Los errores vuelven al modelo como datos** | Un código inexistente o un IVA no permitido no rompen la petición: el agente recibe el error y se corrige en el siguiente paso. |
 | **El LLM nunca escribe SQL** | Solo llama a consultas parametrizadas. Sin riesgo de inyección ni de consultas destructivas. |
 | **Catálogo como fuente única + test de coherencia** | `data/catalog/precios_2026.yaml` alimenta la base de datos; un test comprueba que el documento de tarifa que consulta el RAG dice lo mismo. |
 | **Control de acceso** | Los técnicos no pueden presupuestar ni ver precios (403); la búsqueda documental del agente respeta el rol del usuario. |
-| **Revisión técnica automática** (`app/agent/review.py`) | Como haría un jefe de obra: contrasta el presupuesto con los circuitos calculados (cuadro según el grado, diferenciales, circuitos dedicados, puntos de luz y tomas, CIE, tierra). Si algo no cuadra, el agente recibe los errores y corrige antes de entregar. Nació de fallos reales con Mistral: contó un diferencial como si fuera un circuito y cobró la mano de obra dos veces (horas sueltas además de unidades de obra que ya la incluyen). Cada fallo encontrado se convierte en una regla y en un test. |
+| **Revisión técnica automática** (`app/agent/review.py`) | Como haría un jefe de obra: contrasta el presupuesto con los circuitos calculados (cuadro según el grado, diferenciales, circuitos dedicados, puntos de luz y tomas, CIE, tierra). Si algo no cuadra, el agente recibe los errores y corrige antes de entregar. Nació de fallos reales con Mistral: contó un diferencial como si fuera un circuito y cobró la mano de obra dos veces (horas sueltas además de unidades de obra que ya la incluyen). También redondeó 90 m² / 6 = 15 a 16 puntos: ahora la estimación la hace el código. Cada fallo encontrado se convierte en una regla y en un test. |
 | **Formación del agente** | Un documento de conceptos (circuito ≠ protección, composición del cuadro, errores frecuentes) que el agente puede consultar por RAG, más las nociones clave en el prompt. |
 | **Borrador con revisión humana** | Toda respuesta lleva el aviso de revisión por un jefe de obra y marca `requiere_aprobacion` si el descuento supera el 5 %. |
 
