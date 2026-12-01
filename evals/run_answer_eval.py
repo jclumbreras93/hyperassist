@@ -60,6 +60,7 @@ async def judge(llm, prompt: dict, question: str, answer: str, sources: str, mod
     res = await llm.chat([{"role": "system", "content": prompt["system"]}, {"role": "user", "content": user}],
                          json_mode=True, temperature=0, model=model,
                          max_tokens=JUDGE_MAX_TOKENS)  # los modelos que razonan gastan tokens antes del JSON
+    cost = res.usage.cost_usd
     raw = parse_llm_json_raw(res.content)
     candidates = [raw] + re.findall(r"\{.*\}", raw, re.S)  # JSON con texto alrededor
     for candidate in candidates:
@@ -68,11 +69,11 @@ async def judge(llm, prompt: dict, question: str, answer: str, sources: str, mod
             if isinstance(verdict, dict) and "fiel" in verdict:
                 if isinstance(verdict["fiel"], str):
                     verdict["fiel"] = verdict["fiel"].strip().lower() in ("true", "si", "sí")
-                return verdict
+                return verdict | {"cost_usd": cost}
         except json.JSONDecodeError:
             continue
     return {"fiel": None, "responde": None, "motivo": "respuesta del juez no válida",
-            "finish_reason": res.finish_reason, "raw": res.content[:500]}
+            "finish_reason": res.finish_reason, "raw": res.content[:500], "cost_usd": cost}
 
 
 async def run(use_judge: bool) -> dict:
@@ -87,7 +88,7 @@ async def run(use_judge: bool) -> dict:
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line.strip()]
     detail: list[dict] = []
     facts_hit = facts_total = cit_ok = cit_n = ref_ok = ref_n = leaks = faithful = judged = judge_errors = 0
-    cost = 0.0
+    cost = judge_cost = 0.0
     for case in cases:
         resp = await pipeline.ask(case["question"], User(name="eval", role=case["role"]))
         cost += resp.meta.cost_usd
@@ -115,6 +116,7 @@ async def run(use_judge: bool) -> dict:
                 srcs, _ = await pipeline.retrieve(case["question"], case["role"])
                 verdict = await judge(llm, judge_prompt, case["question"], resp.answer, format_sources(srcs),
                                       s.judge_model or None)
+                judge_cost += verdict.pop("cost_usd", 0.0)
                 row["judge"] = verdict
                 if verdict.get("fiel") is not None:
                     judged += 1
@@ -142,6 +144,8 @@ async def run(use_judge: bool) -> dict:
             "judge_errors": judge_errors,
         },
         "cost_usd": round(cost, 6),
+        "judge_cost_usd": round(judge_cost, 6),
+        "total_cost_usd": round(cost + judge_cost, 6),
         "detail": detail,
     }
 

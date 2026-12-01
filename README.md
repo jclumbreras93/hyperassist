@@ -232,9 +232,11 @@ Ejemplo real de cómo se decide un cambio de prompt con datos (Mistral Small eva
 |---|---|---|---|---|---|---|
 | `rag_answer_v1` | 0,94 | 1,00 | 1,00 | 0,92 | 0 | — |
 | `rag_answer_v2` | 1,00 | 1,00 | 1,00 | 0,92* | 0 | Prioriza la fuente más reciente; separa normativa vigente y en tramitación |
-| `rag_answer_v3` | 1,00 | 1,00 | 1,00 | **1,00** | 0 | Incluye las condiciones de aplicación de cada dato (detectado por el juez: "32 €/h" sin decir que solo aplica a avisos y reparaciones) |
+| `rag_answer_v3` | 1,00 | 1,00 | 1,00 | **1,00** (13/13 valoradas) | 0 | Incluye las condiciones de aplicación de cada dato (detectado por el juez: "32 €/h" sin decir que solo aplica a avisos y reparaciones) |
 
 \* medida con el juez anterior (Mistral Small). Los resultados completos están en `evals/results/`.
+
+Lección aprendida: Mistral Large razona antes de responder y con el límite de 700 tokens se quedaba sin espacio para escribir el JSON (12 de 13 valoraciones perdidas). Ahora el juez tiene 8.000 tokens, se registra `finish_reason` y la evaluación falla si hay valoraciones no válidas, en lugar de dar una métrica engañosa.
 
 
 ```bash
