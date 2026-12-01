@@ -44,5 +44,9 @@ local:  ## Modelo local con Ollama (datos sin salir de la máquina)
 	docker compose exec ollama ollama pull nomic-embed-text
 
 reset-demo:  ## Borra documentos, tareas, presupuestos y métricas locales (SQLite) para repetir la demo
+	@if lsof -nP -iTCP:8000 -sTCP:LISTEN >/dev/null 2>&1; then \
+		echo "La API está arrancada en el puerto 8000: párala primero (Ctrl+C) y vuelve a ejecutar make reset-demo."; \
+		exit 1; \
+	fi
 	rm -f hyperassist.db
 	@echo "Datos de demo borrados. Reinicia la API (make dev / make dev-lan)."
