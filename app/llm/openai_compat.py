@@ -25,6 +25,28 @@ DEFAULT_BASE_URLS = {
 RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
 
 
+def content_to_text(content) -> str:
+    """Normaliza el contenido de la respuesta a texto.
+
+    Algunos modelos (p. ej. Mistral Large 4 o los de razonamiento) devuelven una LISTA de bloques
+    en lugar de una cadena: [{"type": "thinking", ...}, {"type": "text", "text": "..."}].
+    Se conserva solo el texto final; el razonamiento interno se descarta.
+    """
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type", "text") == "text":
+                parts.append(block.get("text", ""))
+        return "".join(parts)
+    return str(content)
+
+
 class OpenAICompatibleProvider:
     def __init__(
         self,
@@ -111,7 +133,7 @@ class OpenAICompatibleProvider:
             )
             for tc in message.get("tool_calls") or []
         ]
-        return ChatResult(content=message.get("content") or "", usage=usage, tool_calls=tool_calls)
+        return ChatResult(content=content_to_text(message.get("content")), usage=usage, tool_calls=tool_calls)
 
     async def embed(self, texts: list[str]) -> EmbeddingResult:
         vectors: list[list[float]] = []
