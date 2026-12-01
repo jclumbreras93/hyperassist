@@ -79,26 +79,18 @@ class FakeProvider:
 
         if last.get("name") == "calcular_circuitos":
             res = json.loads(last["content"])
-            count = {c["codigo"]: c.get("puntos") or 0 for c in res["circuitos"]}
             luz = sum(c.get("puntos") or 0 for c in res["circuitos"] if c["codigo"] in ("C1", "C6"))
             tomas = sum(c.get("puntos") or 0 for c in res["circuitos"] if c["codigo"] in ("C2", "C7"))
             c5 = sum(c.get("puntos") or 0 for c in res["circuitos"] if c["codigo"] in ("C5", "C12"))
-            elevada = res["grado"] == "elevada"
             lineas = [
                 {"codigo": "PL-SEN", "cantidad": luz},
                 {"codigo": "TC-16", "cantidad": tomas + c5},
                 {"codigo": "TC-25", "cantidad": 1},
                 {"codigo": "TC-C4", "cantidad": 3},
-                {"codigo": "CGP-ELE" if elevada else "CGP-BAS", "cantidad": 1},
                 {"codigo": "TT-PICA", "cantidad": 1},
                 {"codigo": "CIE", "cantidad": 1},
             ]
-            clima = sum(1 for k in count if k in ("C8", "C9"))
-            if clima:
-                lineas.append({"codigo": "CIR-CLIMA", "cantidad": clima})
-            extra_dif = res["diferenciales_minimos"] - (2 if elevada else 1)
-            if extra_dif > 0:
-                lineas.append({"codigo": "DIF-A", "cantidad": extra_dif})
+            lineas += [{"codigo": p["codigo"], "cantidad": p["cantidad"]} for p in res["partidas_cuadro"]]
             descuento = float(m.group(1)) if (m := re.search(r"descuento del? (\d+)", request)) else 0
             return self._call("calcular_presupuesto", {"lineas": lineas, "descuento_pct": descuento}, usage)
 

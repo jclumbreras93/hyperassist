@@ -17,7 +17,9 @@ MAX_TOMAS_USO_GENERAL_POR_CIRCUITO = 20
 MAX_TOMAS_C5_POR_CIRCUITO = 6
 CIRCUITOS_POR_DIFERENCIAL = 5
 CIRCUITOS_EN_CUADRO_BASICO = 5  # PIAs incluidos en el cuadro de electrificación básica
+DIFERENCIALES_EN_CUADRO_BASICO = 1
 DIFERENCIALES_EN_CUADRO_ELEVADO = 2
+PIAS_EN_CUADRO_ELEVADO = 10
 
 
 class ViviendaInput(BaseModel):
@@ -39,6 +41,12 @@ class Circuito(BaseModel):
     puntos: int | None = None
 
 
+class PartidaSugerida(BaseModel):
+    codigo: str
+    cantidad: int
+    motivo: str
+
+
 class ResultadoCircuitos(BaseModel):
     grado: Literal["basica", "elevada"]
     motivos_elevada: list[str]
@@ -47,6 +55,10 @@ class ResultadoCircuitos(BaseModel):
     circuitos: list[Circuito]
     num_circuitos: int
     diferenciales_minimos: int
+    partidas_cuadro: list[PartidaSugerida] = Field(
+        description="Partidas de cuadro y circuitos dedicados ya calculadas: úsalas tal cual en el presupuesto"
+    )
+    avisos: list[str] = Field(default_factory=list)
     norma: str = "ITC-BT-25 (REBT, RD 842/2002)"
 
 
@@ -108,6 +120,28 @@ def calcular_circuitos(v: ViviendaInput) -> ResultadoCircuitos:
     if v.domotica:
         circuitos.append(Circuito(codigo="C11", uso="Automatización y seguridad", seccion_mm2=1.5, pia_a=10))
 
+    dif_min = math.ceil(len(circuitos) / CIRCUITOS_POR_DIFERENCIAL)
+    incluidos = DIFERENCIALES_EN_CUADRO_ELEVADO if elevada else DIFERENCIALES_EN_CUADRO_BASICO
+    codes = [c.codigo for c in circuitos]
+    partidas = [PartidaSugerida(
+        codigo="CGP-ELE" if elevada else "CGP-BAS", cantidad=1,
+        motivo=f"Cuadro de electrificación {'elevada' if elevada else 'básica'} "
+               f"(incluye {incluidos} diferencial{'es' if incluidos > 1 else ''})",
+    )]
+    if dif_min > incluidos:
+        partidas.append(PartidaSugerida(codigo="DIF-A", cantidad=dif_min - incluidos,
+                                        motivo=f"{len(circuitos)} circuitos requieren {dif_min} diferenciales"))
+    clima = sum(c in ("C8", "C9") for c in codes)
+    if clima:
+        partidas.append(PartidaSugerida(codigo="CIR-CLIMA", cantidad=clima, motivo="Circuitos C8/C9"))
+    aux = sum(c in ("C10", "C11") for c in codes)
+    if aux:
+        partidas.append(PartidaSugerida(codigo="CIR-AUX", cantidad=aux, motivo="Circuitos C10/C11"))
+    avisos = []
+    if elevada and len(circuitos) > PIAS_EN_CUADRO_ELEVADO:
+        avisos.append(f"{len(circuitos)} circuitos superan los {PIAS_EN_CUADRO_ELEVADO} PIAs del cuadro elevado: "
+                      "revisar ampliación del cuadro.")
+
     return ResultadoCircuitos(
         grado="elevada" if elevada else "basica",
         motivos_elevada=motivos,
@@ -115,5 +149,7 @@ def calcular_circuitos(v: ViviendaInput) -> ResultadoCircuitos:
         iga_a=40 if elevada else 25,
         circuitos=circuitos,
         num_circuitos=len(circuitos),
-        diferenciales_minimos=math.ceil(len(circuitos) / CIRCUITOS_POR_DIFERENCIAL),
+        diferenciales_minimos=dif_min,
+        partidas_cuadro=partidas,
+        avisos=avisos,
     )

@@ -18,6 +18,7 @@ def test_agente_genera_presupuesto_completo(client):
     assert [t["herramienta"] for t in body["traza"]] == ["calcular_circuitos", "calcular_presupuesto"]
     assert all(t["ok"] for t in body["traza"])
     assert any("jefe de obra" in a for a in body["advertencias"])
+    assert "DIF-A" not in codigos  # 6 circuitos: los 2 diferenciales ya van en el cuadro elevado
 
 
 def test_importes_salen_del_calculo_no_del_llm(client):
@@ -31,6 +32,7 @@ def test_descuento_alto_marca_aprobacion(client):
     req = {"descripcion": "Piso de 70 m² sin climatización, el cliente pide un descuento del 10 %."}
     body = client.post("/agent/presupuesto", json=req, headers=headers("direccion")).json()
     assert body["presupuesto"]["requiere_aprobacion"] is True
+    assert sum("descuento" in a.lower() for a in body["advertencias"]) == 1  # sin duplicados
 
 
 def test_tecnico_no_puede_presupuestar_ni_ver_precios(client):

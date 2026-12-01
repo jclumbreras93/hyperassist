@@ -8,6 +8,7 @@ flujo crece (ramas, aprobaciones humanas, persistencia del estado).
 
 import json
 import logging
+import re
 import time
 import uuid
 
@@ -113,7 +114,11 @@ class BudgetAgent:
             final = AgentFinal(resumen="El agente no terminó dentro del número máximo de pasos.")
         advertencias = list(final.advertencias)
         if state.presupuesto:
-            advertencias += [a for a in state.presupuesto.avisos if a not in advertencias]
+            # Los avisos de descuento e IVA los genera el código: se descartan las versiones del modelo.
+            advertencias = [a for a in advertencias if not re.search(r"descuento|IVA", a, re.I)]
+            advertencias += state.presupuesto.avisos
+        if state.circuitos:
+            advertencias += [a for a in state.circuitos.avisos if a not in advertencias]
         advertencias.append("Borrador generado con IA: debe revisarlo un jefe de obra antes de enviarlo al cliente.")
 
         return BudgetResponse(
