@@ -2,7 +2,7 @@
 
 **Plataforma de IA corporativa para una empresa de instalaciones eléctricas**: asistente RAG con control de acceso por rol, automatización documental y agentes, construida con criterios de producción (tests, evaluaciones automáticas, CI, observabilidad de coste y latencia).
 
-> Empresa ficticia: *Instalaciones Eléctricas Tajo S.L.* — técnicos de campo, jefes de obra, administración y dirección consultan normativa (REBT), procedimientos de seguridad, tarifas y condiciones de contratación. Cada rol solo ve lo que le corresponde.
+> Empresa ficticia: *Instalaciones Eléctricas Tajo S.L.*, con sede en Extremadura — técnicos de campo, jefes de obra, administración y dirección consultan normativa (REBT), procedimientos de seguridad, tarifas y condiciones de contratación. Cada rol solo ve lo que le corresponde.
 
 ![CI](https://github.com/jclumbreras93/hyperassist/actions/workflows/ci.yml/badge.svg)
 
@@ -100,7 +100,9 @@ Forma de la respuesta (ejemplo ilustrativo):
 }
 ```
 
-Prueba el control de acceso: pregunta "¿Cuánto cobramos la hora de oficial?" con `demo-tecnico` y con `demo-administracion`.
+Prueba el control de acceso: pregunta "¿Cuánto cobramos la hora de oficial?" con `demo-tecnico` (no tiene acceso a la tarifa) y con `demo-administracion` (responde 32 €/h, citando la tarifa interna).
+
+La tarifa de ejemplo se basa en el coste de mano de obra de la *Base de precios de la construcción de Extremadura 2026* (Junta de Extremadura) y en rangos de mercado de 2026.
 
 ### Endpoints
 
