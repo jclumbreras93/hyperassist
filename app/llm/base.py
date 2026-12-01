@@ -32,6 +32,7 @@ class ChatResult:
     content: str
     usage: Usage
     tool_calls: list[ToolCall] = field(default_factory=list)
+    finish_reason: str | None = None  # "stop", "length" (cortado por max_tokens), "tool_calls"...
 
     def assistant_message(self) -> dict:
         """Mensaje del asistente para añadir al historial (incluye las llamadas a herramientas)."""

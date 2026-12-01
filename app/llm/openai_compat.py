@@ -122,7 +122,8 @@ class OpenAICompatibleProvider:
                 completion_tokens=usage_raw.get("completion_tokens", 0),
             )
         )
-        message = data["choices"][0]["message"]
+        choice = data["choices"][0]
+        message = choice["message"]
         tool_calls = [
             ToolCall(
                 id=tc["id"],
@@ -133,7 +134,10 @@ class OpenAICompatibleProvider:
             )
             for tc in message.get("tool_calls") or []
         ]
-        return ChatResult(content=content_to_text(message.get("content")), usage=usage, tool_calls=tool_calls)
+        if choice.get("finish_reason") == "length":
+            log.warning("Respuesta de %s cortada por max_tokens (%s)", model, payload["max_tokens"])
+        return ChatResult(content=content_to_text(message.get("content")), usage=usage, tool_calls=tool_calls,
+                          finish_reason=choice.get("finish_reason"))
 
     async def embed(self, texts: list[str]) -> EmbeddingResult:
         vectors: list[list[float]] = []

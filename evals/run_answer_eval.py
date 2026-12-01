@@ -37,6 +37,7 @@ ROOT = Path(__file__).parent
 CASES = ROOT / "answer_set.jsonl"
 RESULTS = ROOT / "results"
 METRICS = ("fact_recall", "citation_accuracy", "refusal_accuracy", "faithfulness")
+JUDGE_MAX_TOKENS = 8000
 
 
 def normalize(text: str) -> str:
@@ -57,7 +58,8 @@ async def judge(llm, prompt: dict, question: str, answer: str, sources: str, mod
     user = (prompt["user"].replace("{question}", question).replace("{answer}", answer)
             .replace("{sources}", sources))
     res = await llm.chat([{"role": "system", "content": prompt["system"]}, {"role": "user", "content": user}],
-                         json_mode=True, temperature=0, model=model)
+                         json_mode=True, temperature=0, model=model,
+                         max_tokens=JUDGE_MAX_TOKENS)  # los modelos que razonan gastan tokens antes del JSON
     raw = parse_llm_json_raw(res.content)
     candidates = [raw] + re.findall(r"\{.*\}", raw, re.S)  # JSON con texto alrededor
     for candidate in candidates:
@@ -69,7 +71,8 @@ async def judge(llm, prompt: dict, question: str, answer: str, sources: str, mod
                 return verdict
         except json.JSONDecodeError:
             continue
-    return {"fiel": None, "responde": None, "motivo": "respuesta del juez no válida", "raw": res.content[:500]}
+    return {"fiel": None, "responde": None, "motivo": "respuesta del juez no válida",
+            "finish_reason": res.finish_reason, "raw": res.content[:500]}
 
 
 async def run(use_judge: bool) -> dict:

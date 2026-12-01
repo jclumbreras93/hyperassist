@@ -41,3 +41,14 @@ def test_contenido_texto_y_nulo():
     res = asyncio.run(_provider({"role": "assistant", "content": None, "tool_calls": [
         {"id": "a1", "function": {"name": "f", "arguments": {"x": 1}}}]}).chat([{"role": "user", "content": "x"}]))
     assert res.content == "" and json.loads(res.tool_calls[0].arguments) == {"x": 1}
+
+
+def test_finish_reason_length_se_registra():
+    def handler(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+                                         "usage": {"prompt_tokens": 1, "completion_tokens": 700}})
+
+    p = OpenAICompatibleProvider("mistral", "k", "mistral-small-latest", "mistral-embed")
+    p._client = httpx.AsyncClient(base_url="https://api.test/v1", transport=httpx.MockTransport(handler))
+    res = asyncio.run(p.chat([{"role": "user", "content": "x"}]))
+    assert res.finish_reason == "length" and res.content == ""
