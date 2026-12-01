@@ -12,6 +12,8 @@ struct DemoUser: Identifiable, Hashable, Sendable {
     let cannotDo: [String]
     let tryThis: String
 
+    var pickerTitle: String { "\(name) · \(role.displayName)" }
+
     static let all: [DemoUser] = [
         DemoUser(
             apiKey: "demo-tecnico",

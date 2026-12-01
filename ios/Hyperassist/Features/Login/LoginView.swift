@@ -13,85 +13,62 @@ struct LoginView: View {
         @Bindable var session = session
         NavigationStack {
             Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "bolt.shield.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(.yellow)
-                        Text("Hyperassist")
-                            .font(.title.bold())
-                        Text("Asistente de IA de Instalaciones Eléctricas Tajo")
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 8)
-                }
-
-                Section {
-                    TextField("http://localhost:8000", text: $session.serverURL)
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } header: {
-                    Text("Servidor")
-                } footer: {
-                    Text("En el simulador sirve localhost. En un iPhone real usa la IP de tu Mac, p. ej. http://192.168.1.20:8000")
-                }
-
-                Section {
-                    if useCustomKey {
-                        SecureField("API key", text: $customKey)
-                            .textContentType(.password)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onSubmit { login() }
-                    } else {
-                        Picker("Usuario", selection: $selectedUser) {
-                            ForEach(DemoUser.all) { user in
-                                Label("\(user.name) · \(user.role.displayName)", systemImage: user.systemImage)
-                                    .tag(Optional(user))
-                            }
-                        }
-                        .pickerStyle(.menu)
-
-                        if let user = selectedUser {
-                            RoleSummary(user: user)
-                        }
-                    }
-                    Toggle("Usar otra API key", isOn: $useCustomKey.animation())
-                } header: {
-                    HStack {
-                        Text("Usuario de demostración")
-                        Spacer()
-                        Button { showRolesInfo = true } label: {
-                            Image(systemName: "info.circle")
-                        }
-                        .accessibilityLabel("Qué puede hacer cada rol")
-                    }
-                }
-
-                Section {
-                    Button { login() } label: {
-                        HStack {
-                            Spacer()
-                            if session.state == .loggingIn {
-                                ProgressView()
-                            } else {
-                                Text(enterTitle).bold()
-                            }
-                            Spacer()
-                        }
-                    }
-                    .disabled(apiKey.isEmpty || session.state == .loggingIn)
-                } footer: {
-                    Text("La clave se guarda en el Keychain del dispositivo.")
-                }
+                LoginHeader()
+                ServerSection(serverURL: $session.serverURL)
+                userSection
+                loginSection
             }
             .navigationTitle("Iniciar sesión")
             .sheet(isPresented: $showRolesInfo) {
                 RolesInfoSheet(selected: $selectedUser) { useCustomKey = false }
             }
             .errorAlert($session.errorMessage)
+        }
+    }
+
+    private var userSection: some View {
+        Section {
+            if useCustomKey {
+                SecureField("API key", text: $customKey)
+                    .textContentType(.password)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit { login() }
+            } else {
+                DemoUserPicker(selection: $selectedUser)
+                if let user = selectedUser {
+                    RoleSummary(user: user)
+                }
+            }
+            Toggle("Usar otra API key", isOn: $useCustomKey)
+        } header: {
+            HStack {
+                Text("Usuario de demostración")
+                Spacer()
+                Button { showRolesInfo = true } label: {
+                    Image(systemName: "info.circle")
+                }
+                .accessibilityLabel("Qué puede hacer cada rol")
+            }
+        }
+    }
+
+    private var loginSection: some View {
+        Section {
+            Button { login() } label: {
+                HStack {
+                    Spacer()
+                    if session.state == .loggingIn {
+                        ProgressView()
+                    } else {
+                        Text(enterTitle).bold()
+                    }
+                    Spacer()
+                }
+            }
+            .disabled(apiKey.isEmpty || session.state == .loggingIn)
+        } footer: {
+            Text("La clave se guarda en el Keychain del dispositivo.")
         }
     }
 
@@ -105,6 +82,55 @@ struct LoginView: View {
     private func login() {
         let key = apiKey
         Task { await session.login(apiKey: key) }
+    }
+}
+
+private struct LoginHeader: View {
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: "bolt.shield.fill")
+                    .font(.largeTitle)
+                    .foregroundStyle(.yellow)
+                Text("Hyperassist")
+                    .font(.title.bold())
+                Text("Asistente de IA de Instalaciones Eléctricas Tajo")
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 8)
+        }
+    }
+}
+
+private struct ServerSection: View {
+    @Binding var serverURL: String
+
+    var body: some View {
+        Section {
+            TextField("http://localhost:8000", text: $serverURL)
+                .keyboardType(.URL)
+                .textContentType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        } header: {
+            Text("Servidor")
+        } footer: {
+            Text("En el simulador sirve localhost. En un iPhone real usa la IP de tu Mac, p. ej. http://192.168.1.20:8000")
+        }
+    }
+}
+
+private struct DemoUserPicker: View {
+    @Binding var selection: DemoUser?
+
+    var body: some View {
+        Picker("Usuario", selection: $selection) {
+            ForEach(DemoUser.all) { user in
+                Label(user.pickerTitle, systemImage: user.systemImage)
+                    .tag(Optional(user))
+            }
+        }
+        .pickerStyle(.menu)
     }
 }
 
@@ -155,7 +181,7 @@ private struct RolesInfoSheet: View {
                     }
                     .bold()
                 } header: {
-                    Label("\(user.name) · \(user.role.displayName)", systemImage: user.systemImage)
+                    Label(user.pickerTitle, systemImage: user.systemImage)
                 } footer: {
                     Text("API key: \(user.apiKey)").monospaced()
                 }
