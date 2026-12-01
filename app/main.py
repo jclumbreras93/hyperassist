@@ -3,20 +3,23 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from app import db
 from app.agent.loop import BudgetAgent, BudgetResponse
 from app.agent.tools import ToolContext
 from app.config import get_settings
+from app.documents.extraction import DocumentoIlegible, Extractor
+from app.documents.schemas import ResultadoDocumento
+from app.documents.service import DocumentoDuplicado, TareaNoValida, listar, procesar_documento, resolver_tarea
 from app.llm.base import LLMError
 from app.llm.factory import build_provider
 from app.observability import Metrics, setup_logging
 from app.rag.ingest import ingest_documents, load_documents
 from app.rag.pipeline import RAGPipeline, load_prompt
 from app.rag.store import VectorStore
-from app.schemas import AskRequest, AskResponse, BudgetRequest, SearchHit, User
+from app.schemas import AskRequest, AskResponse, BudgetRequest, ResolverTarea, SearchHit, User
 from app.security import all_roles, get_current_user, require_role
 
 log = logging.getLogger("hyperassist")
@@ -42,6 +45,8 @@ async def lifespan(app: FastAPI):
     app.state.engine = db.build_engine(s.resolved_database_url)
     app.state.catalog = db.load_catalog(s.catalog_file)
     db.init_db(app.state.engine, app.state.catalog)
+    db.seed_purchases(app.state.engine, db.load_catalog(s.purchases_file))
+    app.state.extractor = Extractor(app.state.llm, load_prompt(s.prompts_dir, s.extraction_prompt_version))
     app.state.agent = BudgetAgent(
         app.state.llm, load_prompt(s.prompts_dir, s.agent_prompt_version), app.state.catalog,
         max_steps=s.agent_max_steps,
@@ -142,6 +147,74 @@ async def budget_agent(
                                               "pasos": response.meta.pasos, "cost_usd": response.meta.cost_usd,
                                               "latency_ms": response.meta.latency_ms}})
     return response
+
+
+DOC_ROLES = ("jefe_obra", "administracion", "direccion")
+TASK_ROLES = ("jefe_obra", "administracion", "direccion")
+
+
+@app.post("/documentos", response_model=ResultadoDocumento, status_code=201)
+async def upload_document(
+    request: Request, fichero: UploadFile = File(...), user: User = Depends(require_role(*DOC_ROLES))
+) -> ResultadoDocumento:
+    """Sube una factura o un albarán de proveedor (PDF o .txt): extracción, validación y conciliación."""
+    state = request.app.state
+    content = await fichero.read()
+    try:
+        result = await procesar_documento(state.engine, state.llm, state.extractor, content,
+                                          fichero.filename or "documento", user, get_settings().ocr_enabled)
+    except DocumentoDuplicado as exc:
+        raise HTTPException(409, {"detail": str(exc), "documento_id": exc.documento_id}) from exc
+    except DocumentoIlegible as exc:
+        raise HTTPException(422, str(exc)) from exc
+    log.info("documento", extra={"extra_fields": {"user": user.name, "id": result.documento_id,
+                                                  "tipo": result.tipo, "estado": result.estado, **result.meta}})
+    return result
+
+
+@app.get("/documentos")
+async def list_documents(
+    request: Request, estado: str | None = None, tipo: str | None = None,
+    _: User = Depends(require_role(*DOC_ROLES)),
+) -> list[dict]:
+    rows = listar(request.app.state.engine, db.documentos, estado=estado, tipo=tipo)
+    return [{k: v for k, v in r.items() if k not in ("datos", "sha256")} for r in rows]
+
+
+@app.get("/documentos/{documento_id}")
+async def get_document(documento_id: int, request: Request, _: User = Depends(require_role(*DOC_ROLES))) -> dict:
+    rows = listar(request.app.state.engine, db.documentos, id=documento_id)
+    if not rows:
+        raise HTTPException(404, "Documento no encontrado")
+    return rows[0]
+
+
+@app.get("/pedidos")
+async def list_orders(request: Request, _: User = Depends(require_role(*DOC_ROLES))) -> list[dict]:
+    engine = request.app.state.engine
+    pedidos = listar(engine, db.pedidos)
+    for p in pedidos:
+        p["lineas"] = listar(engine, db.lineas_pedido, pedido=p["numero"])
+    return pedidos
+
+
+@app.get("/tareas")
+async def list_tasks(
+    request: Request, estado: str | None = "abierta", user: User = Depends(require_role(*TASK_ROLES))
+) -> list[dict]:
+    """Bandeja de tareas de revisión. Dirección ve todas; el resto, las de su rol."""
+    rol = None if user.role == "direccion" else user.role
+    return listar(request.app.state.engine, db.tareas, estado=estado, asignado_rol=rol)
+
+
+@app.post("/tareas/{tarea_id}/resolver")
+async def resolve_task(
+    tarea_id: int, body: ResolverTarea, request: Request, user: User = Depends(require_role(*TASK_ROLES))
+) -> dict:
+    try:
+        return resolver_tarea(request.app.state.engine, tarea_id, body.aprobar, body.comentario, user)
+    except TareaNoValida as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @app.post("/admin/ingest")

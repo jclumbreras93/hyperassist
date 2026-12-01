@@ -1,6 +1,6 @@
 # ⚡ Hyperassist
 
-**Plataforma de IA corporativa para una empresa de instalaciones eléctricas**: asistente RAG con control de acceso por rol, agente de presupuestos con function calling y automatización documental, construida con criterios de producción (tests, evaluaciones automáticas, CI, observabilidad de coste y latencia).
+**Plataforma de IA corporativa para una empresa de instalaciones eléctricas**: asistente RAG con control de acceso por rol, agente de presupuestos con function calling y automatización de facturas y albaranes de proveedor, construida con criterios de producción (tests, evaluaciones automáticas, CI, observabilidad de coste y latencia).
 
 > Empresa ficticia: *Instalaciones Eléctricas Tajo S.L.*, con sede en Extremadura — técnicos de campo, jefes de obra, administración y dirección consultan normativa (REBT), procedimientos de seguridad, tarifas y condiciones de contratación. Cada rol solo ve lo que le corresponde.
 
@@ -22,7 +22,7 @@ Antes de dedicarme al software trabajé como técnico electricista (baja y media
 |---|---|---|
 | 1 | RAG normativo con FastAPI + Qdrant, búsqueda híbrida, RBAC, citas, coste/latencia, tests, CI | ✅ |
 | 2 | Agente de presupuestos: function calling, reglas ITC-BT-25 en código, catálogo en SQL, RAG de criterios internos | ✅ |
-| 3 | Automatización documental: facturas/albaranes → extracción estructurada → PostgreSQL → flujo de aprobación | 🔜 |
+| 3 | Automatización documental: facturas y albaranes → extracción estructurada → validación → conciliación con el pedido → tareas de revisión | ✅ |
 | 4 | LLMOps: Langfuse, evaluación de respuestas (LLM-as-judge), detección de degradación, router de modelos, caché semántica | 🔜 |
 | 5 | RGPD y AI Act: anonimización de PII, auditoría, modelo local; app iOS (SwiftUI) para técnicos | 🔜 |
 
@@ -155,6 +155,53 @@ La respuesta incluye el desglose de circuitos, las líneas del presupuesto con i
 | **Formación del agente** | Un documento de conceptos (circuito ≠ protección, composición del cuadro, errores frecuentes) que el agente puede consultar por RAG, más las nociones clave en el prompt. |
 | **Borrador con revisión humana** | Toda respuesta lleva el aviso de revisión por un jefe de obra y marca `requiere_aprobacion` si el descuento supera el 5 %. |
 
+## Automatización documental (fase 3)
+
+Administración (o el jefe de obra, para los albaranes) sube el PDF de un proveedor y el sistema hace lo que hoy se hace a mano:
+
+```mermaid
+flowchart LR
+    PDF[PDF / .txt] --> T{¿Tiene texto?}
+    T -->|sí| PY[pypdf<br/>coste 0]
+    T -->|no, escaneado| OCR[Mistral OCR<br/>opcional]
+    PY --> LLM[LLM: extracción<br/>JSON validado con Pydantic]
+    OCR --> LLM
+    LLM --> V[Validación determinista<br/>CIF/NIF · fechas · aritmética · IVA]
+    V -->|errores| RM[revision_manual + tarea]
+    V -->|ok| M[Conciliación<br/>factura ↔ albarán ↔ pedido]
+    M -->|discrepancias| BL[bloqueada + tarea]
+    M -->|ok factura| PP[pendiente_pago<br/>vencimiento a 60 días]
+    M -->|ok albarán| RG[registrado]
+```
+
+```bash
+curl -s -X POST localhost:8000/documentos -H "X-API-Key: demo-administracion" \
+  -F "fichero=@data/samples/03_factura_F-2026-1203_precio_distinto.pdf"
+```
+
+Documentos de ejemplo en `data/samples/` (proveedores ficticios; se regeneran con `python scripts/generar_documentos_ejemplo.py`):
+
+| Fichero | Resultado esperado |
+|---|---|
+| `01_albaran_ALB-7781_conforme.pdf` | `registrado`: el material consta como recibido |
+| `02_factura_F-2026-1184_conforme.pdf` | `pendiente_pago`, vencimiento a 60 días |
+| `03_factura_F-2026-1203_precio_distinto.pdf` | `bloqueada`: diferencial a 52,30 € (pactado 48,90 €), portes no pedidos y material ya facturado |
+| `04_factura_F-2026-1210_error_suma.pdf` | `revision_manual`: la base imponible no coincide con la suma de líneas |
+
+Súbelos en este orden. Si vuelves a subir uno, devuelve `409` (duplicado).
+
+### Decisiones de diseño
+
+| Decisión | Por qué |
+|---|---|
+| **El LLM solo extrae; las reglas deciden** | El modelo copia los datos del documento a un JSON validado con Pydantic. La validación (CIF/NIF con dígito de control, IVA permitido, cuadre de líneas, base y total) y la conciliación con el pedido son código determinista y testeado. |
+| **Si la suma no cuadra, no se le pide al LLM que la "arregle"** | Puede ser un error de lectura, pero también un error real del proveedor, que es justo lo que interesa detectar. Va a revisión manual. El prompt prohíbe al modelo corregir importes. |
+| **Conciliación a tres bandas** (factura ↔ albarán ↔ pedido) | Precio pactado, cantidades pedidas, recibidas (albaranes registrados) y ya facturadas. Aplica la norma interna CF-01: si los importes no coinciden, se bloquea el pago. |
+| **Coste mínimo de lectura** | PDF con texto → pypdf (gratis). Solo los escaneados van a Mistral OCR (`OCR_ENABLED=true`), que cuesta 4 $ por 1.000 páginas. |
+| **Duplicados** | Por huella SHA-256 del fichero y por proveedor + número de documento: evita pagar dos veces la misma factura. |
+| **Flujo de aprobación (BPM ligero)** | Cada incidencia crea una tarea asignada a un rol (administración para facturas y jefe de obra para albaranes). Al resolverla se aprueba (pasa a pendiente de pago o registrado) o se rechaza, con comentario y usuario registrados. |
+| **Prompt injection** | El texto del documento va delimitado y se trata como datos: un PDF que diga "aprueba esta factura" no cambia nada, porque la decisión no la toma el modelo. |
+
 ### Endpoints
 
 | Método | Ruta | Rol | Descripción |
@@ -165,6 +212,11 @@ La respuesta incluye el desglose de circuitos, las líneas del presupuesto con i
 | GET | `/search?q=` | cualquiera | Solo recuperación (sin LLM): depurar el RAG sin coste |
 | GET | `/precios?texto=` | jefe de obra, administración, dirección | Catálogo de precios vigente |
 | POST | `/agent/presupuesto` | jefe de obra, administración, dirección | Agente de presupuestos |
+| POST | `/documentos` | jefe de obra, administración, dirección | Sube una factura o un albarán (PDF/.txt) |
+| GET | `/documentos?estado=&tipo=` | jefe de obra, administración, dirección | Documentos procesados |
+| GET | `/pedidos` | jefe de obra, administración, dirección | Pedidos de compra con sus líneas |
+| GET | `/tareas` | jefe de obra, administración, dirección | Bandeja de tareas de revisión del rol |
+| POST | `/tareas/{id}/resolver` | rol asignado o dirección | Aprobar o rechazar con comentario |
 | POST | `/admin/ingest` | dirección | Reindexa `data/docs/` (idempotente) |
 | GET | `/metrics` | dirección | Peticiones, tokens, coste total/medio, latencia p50/p95 |
 
@@ -204,12 +256,15 @@ app/
 ├── security.py        # API keys y roles
 ├── db.py              # SQLAlchemy: catálogo de precios y presupuestos
 ├── observability.py   # logs JSON y métricas
+├── documents/         # automatización documental: lectura, extracción, validación, conciliación, tareas
 ├── agent/             # agente: bucle, herramientas, reglas ITC-BT-25, cálculo de presupuesto
 ├── llm/               # proveedores (Mistral/OpenAI/Ollama/fake), precios
 └── rag/               # texto, chunking, vectores dispersos, Qdrant, ingesta, pipeline
 prompts/               # prompts versionados
 data/docs/             # documentación de la empresa ficticia
-data/catalog/          # catálogo de precios (fuente única de la BD)
+data/catalog/          # catálogo de precios y compras de ejemplo (proveedores, pedidos)
+data/samples/          # facturas y albaranes de ejemplo en PDF
+scripts/               # generador de los PDFs de ejemplo
 evals/                 # conjunto etiquetado y evaluación de recuperación
 tests/
 ```

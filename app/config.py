@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     agent_prompt_version: str = "agente_presupuestos_v6"
     agent_max_steps: int = 10
 
+    # --- Automatización documental --------------------------------------------
+    purchases_file: Path = ROOT_DIR / "data" / "catalog" / "compras_ejemplo.yaml"
+    extraction_prompt_version: str = "extraccion_documentos_v1"
+    ocr_enabled: bool = False  # PDFs escaneados con Mistral OCR (4 $ / 1.000 páginas)
+
     log_level: str = "INFO"
 
 

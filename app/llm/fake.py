@@ -39,6 +39,8 @@ class FakeProvider:
     async def chat(self, messages, *, json_mode=False, temperature=None, max_tokens=None, tools=None) -> ChatResult:
         if tools:
             return self._agent_step(messages)
+        if "EXTRACCION_DOCUMENTO" in messages[0]["content"]:
+            return self._extract(messages[-1]["content"])
         prompt = messages[-1]["content"]
         sources = SOURCE_RE.findall(prompt)
         if sources:
@@ -103,3 +105,40 @@ class FakeProvider:
         self._n = getattr(self, "_n", 0) + 1
         return ChatResult("", usage, [ToolCall(id=f"call{self._n:05d}", name=name,
                                                 arguments=json.dumps(args, ensure_ascii=False))])
+
+    # --- Modo extracción: analizador del formato de los PDFs de ejemplo (data/samples) ------
+
+    def _extract(self, text: str) -> ChatResult:
+        def find(pattern: str):
+            m = re.search(pattern, text, re.I | re.M)
+            return m.group(1).strip() if m else None
+
+        def num(v):
+            return float(v.replace(".", "").replace(",", ".")) if v else None
+
+        tipo = "factura" if re.search(r"FACTURA N", text) else "albaran" if re.search(r"ALBAR", text) else "otro"
+        lineas = []
+        for row in re.findall(r"^([A-Z0-9][\w+\-]*) \| (.+)$", text, re.M):
+            cols = [c.strip() for c in (row[0] + " | " + row[1]).split("|")]
+            if cols[0] == "REFERENCIA":
+                continue
+            ln = {"referencia": cols[0], "descripcion": cols[1], "cantidad": num(cols[2])}
+            if len(cols) >= 6:
+                ln |= {"precio_unitario": num(cols[3]), "descuento_pct": num(cols[4]), "importe": num(cols[5])}
+            lineas.append(ln)
+        data = {
+            "tipo": tipo,
+            "numero": find(r"(?:FACTURA|ALBAR\w+) N\.?º?:\s*(\S+)"),
+            "fecha": find(r"Fecha:\s*(\d{4}-\d{2}-\d{2})"),
+            "proveedor_nombre": text.strip().splitlines()[0].strip() if text.strip() else None,
+            "proveedor_cif": find(r"^CIF:\s*(\w+)"),
+            "pedido": find(r"pedido:\s*(\S+)"),
+            "albaranes": [a.strip() for a in (find(r"Albaranes:\s*(.+)") or "").split(",") if a.strip()],
+            "lineas": lineas,
+            "base_imponible": num(find(r"Base imponible:\s*([\d.,]+)")),
+            "iva_pct": num(find(r"IVA (\d+) %")),
+            "iva": num(find(r"IVA \d+ %:\s*([\d.,]+)")),
+            "total": num(find(r"TOTAL FACTURA:\s*([\d.,]+)")),
+        }
+        usage = Usage(self.chat_model, len(text.split()), 150)
+        return ChatResult(json.dumps(data, ensure_ascii=False), usage)

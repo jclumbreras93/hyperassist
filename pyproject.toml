@@ -15,10 +15,11 @@ dependencies = [
     "pyyaml>=6.0.4",
     "sqlalchemy>=2.1",
     "psycopg[binary]>=3.3",
+    "python-multipart>=0.0.34",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2", "ruff>=0.17"]
+dev = ["pytest>=9.2", "ruff>=0.17", "reportlab>=5.1"]
 
 [build-system]
 requires = ["setuptools>=69"]

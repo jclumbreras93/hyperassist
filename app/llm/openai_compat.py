@@ -5,6 +5,7 @@ ligero con httpx cubre los tres sin depender de SDKs distintos.
 """
 
 import asyncio
+import base64
 import json
 import logging
 
@@ -119,6 +120,15 @@ class OpenAICompatibleProvider:
             total_tokens += (data.get("usage") or {}).get("prompt_tokens", 0)
         usage = apply_cost(Usage(model=self.embedding_model, prompt_tokens=total_tokens))
         return EmbeddingResult(vectors=vectors, usage=usage)
+
+    async def ocr(self, pdf: bytes, model: str = "mistral-ocr-latest") -> str:
+        """OCR de PDFs escaneados con Mistral OCR (4 $ / 1.000 páginas). Solo disponible con Mistral."""
+        if self.name != "mistral":
+            raise LLMError("El OCR solo está implementado para el proveedor Mistral.")
+        data_url = "data:application/pdf;base64," + base64.b64encode(pdf).decode()
+        document = {"type": "document_url", "document_url": data_url}
+        data = await self._post("/ocr", {"model": model, "document": document})
+        return "\n\n".join(page.get("markdown", "") for page in data.get("pages", []))
 
     async def aclose(self) -> None:
         await self._client.aclose()

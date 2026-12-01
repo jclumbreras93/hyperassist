@@ -56,6 +56,72 @@ presupuestos = Table(
 )
 
 
+# --- Compras y automatización documental (fase 3) ---------------------------------
+
+proveedores = Table(
+    "proveedores",
+    metadata,
+    Column("cif", String(9), primary_key=True),
+    Column("nombre", String(200), nullable=False),
+    Column("condiciones_pago_dias", Integer, nullable=False),
+)
+
+pedidos = Table(
+    "pedidos",
+    metadata,
+    Column("numero", String(30), primary_key=True),
+    Column("proveedor_cif", String(9), nullable=False, index=True),
+    Column("fecha", String(10), nullable=False),
+    Column("obra", String(200), nullable=False),
+)
+
+lineas_pedido = Table(
+    "lineas_pedido",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("pedido", String(30), nullable=False, index=True),
+    Column("referencia", String(40), nullable=False),
+    Column("descripcion", String(200), nullable=False),
+    Column("cantidad", Numeric(12, 3), nullable=False),
+    Column("precio_unitario", Numeric(12, 4), nullable=False),
+)
+
+documentos = Table(
+    "documentos",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("creado", DateTime(timezone=True), nullable=False),
+    Column("usuario", String(100), nullable=False),
+    Column("fichero", String(255), nullable=False),
+    Column("sha256", String(64), nullable=False, index=True),
+    Column("tipo", String(20), nullable=False),
+    Column("proveedor_cif", String(20)),
+    Column("numero", String(40)),
+    Column("pedido", String(30), index=True),
+    Column("total", Numeric(12, 2)),
+    Column("estado", String(30), nullable=False, index=True),
+    Column("vencimiento", String(10)),
+    Column("datos", JSON, nullable=False),
+    Column("resultado", JSON, nullable=False),
+)
+
+tareas = Table(
+    "tareas",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("creado", DateTime(timezone=True), nullable=False),
+    Column("documento_id", Integer, nullable=False, index=True),
+    Column("tipo", String(30), nullable=False),
+    Column("descripcion", String(2000), nullable=False),
+    Column("asignado_rol", String(30), nullable=False),
+    Column("estado", String(20), nullable=False, index=True),
+    Column("resuelto_por", String(100)),
+    Column("resolucion", String(20)),
+    Column("comentario", String(1000)),
+    Column("resuelto", DateTime(timezone=True)),
+)
+
+
 def build_engine(url: str) -> Engine:
     if url.startswith("sqlite") and ":memory:" in url:
         # Una única conexión compartida para que la BD en memoria sobreviva entre peticiones.
@@ -80,6 +146,25 @@ def init_db(engine: Engine, catalog: dict) -> int:
         conn.execute(delete(precios))
         conn.execute(insert(precios), rows)
     return len(rows)
+
+
+def seed_purchases(engine: Engine, data: dict) -> None:
+    """Carga proveedores y pedidos de ejemplo (idempotente: solo si no existen)."""
+    metadata.create_all(engine)
+    with engine.begin() as conn:
+        for p in data["proveedores"]:
+            if not conn.execute(select(proveedores.c.cif).where(proveedores.c.cif == p["cif"])).first():
+                conn.execute(insert(proveedores).values(**p))
+        for ped in data["pedidos"]:
+            if conn.execute(select(pedidos.c.numero).where(pedidos.c.numero == ped["numero"])).first():
+                continue
+            conn.execute(insert(pedidos).values(numero=ped["numero"], proveedor_cif=ped["proveedor_cif"],
+                                                fecha=str(ped["fecha"]), obra=ped["obra"]))
+            conn.execute(insert(lineas_pedido), [
+                {**ln, "pedido": ped["numero"], "cantidad": Decimal(str(ln["cantidad"])),
+                 "precio_unitario": Decimal(str(ln["precio_unitario"]))}
+                for ln in ped["lineas"]
+            ])
 
 
 def search_prices(engine: Engine, texto: str | None = None, categoria: str | None = None) -> list[dict]:

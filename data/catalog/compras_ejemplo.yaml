@@ -1,0 +1,28 @@
+# Datos de compras de EJEMPLO (proveedores y pedidos ficticios) para la automatización documental.
+# Los CIF tienen dígito de control válido pero son inventados.
+proveedores:
+  - {cif: B10293843, nombre: "Suministros Eléctricos Vettonia S.L.", condiciones_pago_dias: 60}
+  - {cif: A06481238, nombre: "Material Eléctrico Guadiana S.A.", condiciones_pago_dias: 60}
+
+pedidos:
+  - numero: PED-2026-031
+    proveedor_cif: B10293843
+    fecha: "2026-11-12"
+    obra: "Reforma integral vivienda 90 m² (Plasencia)"
+    lineas:
+      - {referencia: CAB-H07Z1-15, descripcion: "Cable H07Z1-K 1,5 mm² libre de halógenos (rollo 100 m)", cantidad: 3, precio_unitario: 38.50}
+      - {referencia: CAB-H07Z1-25, descripcion: "Cable H07Z1-K 2,5 mm² libre de halógenos (rollo 100 m)", cantidad: 4, precio_unitario: 61.20}
+      - {referencia: CAB-H07Z1-60, descripcion: "Cable H07Z1-K 6 mm² libre de halógenos (rollo 100 m)", cantidad: 1, precio_unitario: 142.00}
+      - {referencia: DIF-A-40-30, descripcion: "Interruptor diferencial tipo A 2P 40 A 30 mA", cantidad: 2, precio_unitario: 48.90}
+      - {referencia: PIA-1P+N-16, descripcion: "Interruptor automático 1P+N 16 A curva C", cantidad: 6, precio_unitario: 9.75}
+      - {referencia: TUB-FLEX-20, descripcion: "Tubo corrugado flexible 20 mm (rollo 100 m)", cantidad: 3, precio_unitario: 21.40}
+
+  - numero: PED-2026-034
+    proveedor_cif: A06481238
+    fecha: "2026-11-18"
+    obra: "Vivienda unifamiliar obra nueva 140 m² (Navalmoral de la Mata)"
+    lineas:
+      - {referencia: CGMP-24M, descripcion: "Caja de distribución empotrable 24 módulos", cantidad: 1, precio_unitario: 34.60}
+      - {referencia: MEC-BASE-16, descripcion: "Base de enchufe Schuko 16 A blanca", cantidad: 30, precio_unitario: 3.85}
+      - {referencia: MEC-INT-10, descripcion: "Interruptor sencillo 10 A blanco", cantidad: 20, precio_unitario: 3.20}
+      - {referencia: PICA-2M, descripcion: "Pica de tierra acero cobreado 2 m", cantidad: 2, precio_unitario: 14.90}

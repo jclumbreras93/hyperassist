@@ -63,3 +63,8 @@ class User(BaseModel):
 class BudgetRequest(BaseModel):
     descripcion: str = Field(min_length=10, max_length=3000,
                              description="Descripción de la obra en lenguaje natural")
+
+
+class ResolverTarea(BaseModel):
+    aprobar: bool
+    comentario: str = Field(min_length=3, max_length=1000, description="Motivo de la decisión (queda registrado)")
