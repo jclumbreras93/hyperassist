@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     # --- Automatización documental --------------------------------------------
     purchases_file: Path = ROOT_DIR / "data" / "catalog" / "compras_ejemplo.yaml"
-    extraction_prompt_version: str = "extraccion_documentos_v1"
+    extraction_prompt_version: str = "extraccion_documentos_v2"
     ocr_enabled: bool = False  # PDFs escaneados con Mistral OCR (4 $ / 1.000 páginas)
 
     # --- LLMOps ----------------------------------------------------------------

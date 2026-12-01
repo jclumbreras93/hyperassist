@@ -54,18 +54,32 @@ def documento(nombre: str, tipo: str, numero: str, fecha: str, lineas, con_preci
     if albaranes:
         line(f"Albaranes: {albaranes}")
     y -= 10
-    if con_precios:
-        line("REFERENCIA | DESCRIPCION | CANTIDAD | PRECIO | DTO % | IMPORTE", 9)
-    else:
-        line("REFERENCIA | DESCRIPCION | CANTIDAD", 9)
+    # Tabla con columnas alineadas (como una factura real): sin separadores "|",
+    # que el OCR de una foto confunde con el dígito 1.
+    cols = [(40, "left"), (135, "left"), (395, "right"), (445, "right"), (480, "right"), (555, "right")]
+    headers = ["REFERENCIA", "DESCRIPCION", "CANT.", "PRECIO", "DTO %", "IMPORTE"] if con_precios \
+        else ["REFERENCIA", "DESCRIPCION", "CANT."]
+
+    def row(values: list[str], size: int = 8) -> None:
+        nonlocal y
+        c.setFont("Helvetica-Bold" if values == headers else "Helvetica", size)
+        for (x, align), value in zip(cols, values, strict=False):
+            if align == "left":
+                c.drawString(x, y, value)
+            else:
+                c.drawRightString(x, y, value)
+        y -= 14
+
+    row(headers)
+    c.line(40, y + 10, 555, y + 10)
     base = 0.0
     for ref, desc, cant, precio in lineas:
         importe = round(cant * precio, 2)
         base += importe
         if con_precios:
-            line(f"{ref} | {desc} | {cant} | {eur(precio)} | 0 | {eur(importe)}", 8, 13)
+            row([ref, desc, str(cant), eur(precio), "0", eur(importe)])
         else:
-            line(f"{ref} | {desc} | {cant}", 8, 13)
+            row([ref, desc, str(cant)])
     y -= 10
     if con_precios:
         base = round(base, 2) if base_override is None else base_override

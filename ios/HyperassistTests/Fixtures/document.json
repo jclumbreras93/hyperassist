@@ -40,6 +40,7 @@
       "referencia": "PORTES"
     }
   ],
+  "avisos": [],
   "tarea_id": 1,
   "datos": {
     "tipo": "factura",
@@ -84,13 +85,13 @@
   },
   "meta": {
     "metodo_lectura": "pdf_texto",
-    "caracteres": 664,
+    "caracteres": 951,
     "model": "fake-chat",
-    "prompt_version": "extraccion_documentos_v1",
-    "prompt_tokens": 120,
+    "prompt_version": "extraccion_documentos_v2",
+    "prompt_tokens": 100,
     "completion_tokens": 150,
     "cost_usd": 0.0,
-    "latency_ms": 4,
+    "latency_ms": 5,
     "pedido_obra": "Reforma integral vivienda 90 m² (Plasencia)"
   }
 }

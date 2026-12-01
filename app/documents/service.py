@@ -69,9 +69,10 @@ async def procesar_documento(
 
     errores = validar(doc)
     discrepancias: list[Incidencia] = []
+    avisos: list[Incidencia] = []
     pedido = None
     if doc.tipo != "otro" and doc.pedido:
-        discrepancias, pedido = conciliar(engine, doc)
+        discrepancias, pedido, avisos = conciliar(engine, doc)
 
     vencimiento = None
     if doc.tipo == "otro":
@@ -98,7 +99,8 @@ async def procesar_documento(
         "latency_ms": round((time.perf_counter() - t0) * 1000),
     }
     resultado = {"errores_validacion": [e.model_dump() for e in errores],
-                 "discrepancias": [d.model_dump() for d in discrepancias], "meta": meta}
+                 "discrepancias": [d.model_dump() for d in discrepancias],
+                 "avisos": [a.model_dump() for a in avisos], "meta": meta}
 
     with engine.begin() as conn:
         doc_id = conn.execute(insert(db.documentos).values(
@@ -119,7 +121,7 @@ async def procesar_documento(
     return ResultadoDocumento(
         documento_id=doc_id, tipo=doc.tipo, estado=estado, proveedor=doc.proveedor_nombre, numero=doc.numero,
         pedido=doc.pedido, total=doc.total, vencimiento=vencimiento, errores_validacion=errores,
-        discrepancias=discrepancias, tarea_id=tarea_id, datos=doc,
+        discrepancias=discrepancias, avisos=avisos, tarea_id=tarea_id, datos=doc,
         meta={**meta, "pedido_obra": pedido["obra"] if pedido else None},
     )
 

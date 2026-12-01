@@ -81,6 +81,7 @@ class ResultadoDocumento(BaseModel):
     vencimiento: str | None = None
     errores_validacion: list[Incidencia]
     discrepancias: list[Incidencia]
+    avisos: list[Incidencia] = Field(default_factory=list)
     tarea_id: int | None = None
     datos: DocumentoExtraido
     meta: dict

@@ -110,3 +110,62 @@ def test_fichero_no_soportado(client):
     r = client.post("/documentos", files={"fichero": ("foto.jpg", b"\xff\xd8", "image/jpeg")},
                     headers=headers("administracion"))
     assert r.status_code == 422
+
+
+# --- Texto procedente del OCR del iPhone (columnas con tabuladores y confusiones típicas) -------
+
+def test_match_reference_tolera_confusiones_ocr():
+    from app.documents.matching import match_reference
+
+    pedido = ["CAB-H07Z1-15", "CAB-H07Z1-25", "PIA-1P+N-16", "MEC-BASE-16"]
+    assert match_reference("CAB-H0721-15", pedido) == "CAB-H07Z1-15"  # Z leída como 2
+    assert match_reference("MEC-8A5E-16", pedido) == "MEC-BASE-16"    # B→8, S→5
+    assert match_reference("XXX-1", pedido) is None
+    assert match_reference("CAB-H07Z1-35", pedido) is None             # no inventa coincidencias
+
+
+def _ocr_upload(client, name: str, text: str):
+    return client.post("/documentos", files={"fichero": (name, text.encode(), "text/plain")},
+                       headers=headers("administracion"))
+
+
+ALBARAN_OCR = """Material Eléctrico Guadiana S.A.
+CIF: A06481238
+ALBARÁN N.º: ALB-9001
+Fecha: 2026-11-26
+Su pedido: PED-2026-034
+REFERENCIA\tDESCRIPCION\tCANT.
+MEC-8A5E-16\tBase de enchufe Schuko 16 A\t30
+P1CA-2M\tPica de tierra 2 m\t2
+"""
+
+FACTURA_OCR = """Material Eléctrico Guadiana S.A.
+CIF: A06481238
+FACTURA N.º: F-2026-2001
+Fecha: 2026-11-27
+Su pedido: PED-2026-034
+REFERENCIA\tDESCRIPCION\tCANT.\tPRECIO\tDTO %\tIMPORTE
+MEC-8A5E-16\tBase de enchufe Schuko 16 A\t30\t3,85\t0\t115,50
+P1CA-2M\tPica de tierra 2 m\t2\t14,90\t0\t29,80
+Base imponible: 145,30 EUR
+IVA 21 %: 30,51 EUR
+TOTAL FACTURA: 175,81 EUR
+"""
+
+
+def test_escaneo_ocr_con_referencias_mal_leidas_se_concilia_con_aviso(client):
+    alb = _ocr_upload(client, "escaneo_1.txt", ALBARAN_OCR).json()
+    assert alb["estado"] == "registrado", alb
+    assert {a["tipo"] for a in alb["avisos"]} == {"referencia_corregida"}
+
+    fac = _ocr_upload(client, "escaneo_2.txt", FACTURA_OCR).json()
+    assert fac["estado"] == "pendiente_pago", fac  # las referencias corregidas cuentan como recibidas
+    assert len(fac["avisos"]) == 2 and fac["discrepancias"] == []
+    assert {ln["referencia"] for ln in fac["datos"]["lineas"]} == {"MEC-BASE-16", "PICA-2M"}
+
+
+def test_ocr_no_corrige_importes(client):
+    mala = FACTURA_OCR.replace("F-2026-2001", "F-2026-2002").replace("\t3,85\t", "\t13,85\t")
+    fac = _ocr_upload(client, "escaneo_3.txt", mala).json()
+    assert fac["estado"] == "revision_manual"
+    assert "importe_linea" in {e["tipo"] for e in fac["errores_validacion"]}

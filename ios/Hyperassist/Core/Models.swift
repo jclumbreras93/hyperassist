@@ -186,6 +186,7 @@ struct DocumentResult: Codable, Sendable, Hashable {
     let vencimiento: String?
     let erroresValidacion: [Incident]
     let discrepancias: [Incident]
+    let avisos: [Incident]?
     let tareaId: Int?
     let meta: DocumentMeta
 }

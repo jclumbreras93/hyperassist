@@ -14,6 +14,24 @@ from app import db
 from app.documents.schemas import DocumentoExtraido, Incidencia
 
 TOL_PRECIO = 0.005
+
+# Confusiones típicas de OCR en referencias alfanuméricas. Solo se usan para EMPAREJAR referencias
+# con el pedido; precios y cantidades nunca se corrigen.
+_OCR_CONFUSIONS = str.maketrans({"Z": "2", "O": "0", "Q": "0", "D": "0", "I": "1", "L": "1", "|": "1",
+                                 "S": "5", "B": "8", "G": "6", "T": "7"})
+
+
+def ocr_key(ref: str) -> str:
+    return "".join(ref.upper().split()).translate(_OCR_CONFUSIONS)
+
+
+def match_reference(ref: str | None, pedido_refs: list[str]) -> str | None:
+    """Referencia del pedido equivalente a `ref` salvo confusiones de OCR (solo si es única)."""
+    if not ref:
+        return None
+    key = ocr_key(ref)
+    candidates = [r for r in pedido_refs if ocr_key(r) == key]
+    return candidates[0] if len(candidates) == 1 else None
 ESTADOS_ALBARAN_RECIBIDO = ("registrado",)
 ESTADOS_FACTURA_ACEPTADA = ("pendiente_pago",)
 
@@ -33,13 +51,14 @@ def _sumar_lineas(engine: Engine, pedido: str, tipo: str, estados: tuple[str, ..
         return total
 
 
-def conciliar(engine: Engine, doc: DocumentoExtraido) -> tuple[list[Incidencia], dict | None]:
-    """Devuelve (discrepancias, pedido)."""
+def conciliar(engine: Engine, doc: DocumentoExtraido) -> tuple[list[Incidencia], dict | None, list[Incidencia]]:
+    """Devuelve (discrepancias, pedido, avisos). Los avisos no bloquean (p. ej. referencias corregidas)."""
     incidencias: list[Incidencia] = []
+    avisos: list[Incidencia] = []
     with engine.connect() as conn:
         pedido = conn.execute(select(db.pedidos).where(db.pedidos.c.numero == doc.pedido)).mappings().first()
         if pedido is None:
-            return [Incidencia(tipo="pedido_inexistente", detalle=f"No existe el pedido {doc.pedido!r}.")], None
+            return [Incidencia(tipo="pedido_inexistente", detalle=f"No existe el pedido {doc.pedido!r}.")], None, []
         lineas = {
             r["referencia"]: r
             for r in conn.execute(select(db.lineas_pedido).where(db.lineas_pedido.c.pedido == doc.pedido)).mappings()
@@ -54,6 +73,13 @@ def conciliar(engine: Engine, doc: DocumentoExtraido) -> tuple[list[Incidencia],
     facturado = _sumar_lineas(engine, doc.pedido, "factura", ESTADOS_FACTURA_ACEPTADA)
 
     for ln in doc.lineas:
+        if ln.referencia not in lineas and (corrected := match_reference(ln.referencia, list(lineas))):
+            avisos.append(Incidencia(
+                tipo="referencia_corregida", referencia=corrected,
+                detalle=f"Referencia leída como {ln.referencia!r}; corresponde a {corrected!r} del pedido "
+                        "(posible error de lectura OCR).",
+            ))
+            ln.referencia = corrected  # se guarda corregida para los cruces de albaranes y facturas
         ref = ln.referencia
         pedida = lineas.get(ref or "")
         if pedida is None:
@@ -87,4 +113,4 @@ def conciliar(engine: Engine, doc: DocumentoExtraido) -> tuple[list[Incidencia],
                 tipo="no_recibido", referencia=ref,
                 detalle=f"{ref}: se facturan {ln.cantidad:g} pero solo constan {recibido[ref]:g} recibidas "
                         "en albaranes registrados."))
-    return incidencias, dict(pedido)
+    return incidencias, dict(pedido), avisos

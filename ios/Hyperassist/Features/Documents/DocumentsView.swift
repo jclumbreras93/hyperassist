@@ -223,6 +223,10 @@ private struct DocumentResultSection: View {
                 Label(incident.detalle, systemImage: "xmark.octagon.fill")
                     .foregroundStyle(.red).font(.callout)
             }
+            ForEach(result.avisos ?? []) { incident in
+                Label(incident.detalle, systemImage: "info.circle")
+                    .foregroundStyle(.secondary).font(.callout)
+            }
             if let task = result.tareaId {
                 Label("Tarea de revisión nº \(task) creada", systemImage: "checklist")
                     .font(.callout)

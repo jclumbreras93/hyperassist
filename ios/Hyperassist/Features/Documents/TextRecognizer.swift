@@ -13,11 +13,43 @@ enum TextRecognizer {
             var request = RecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.recognitionLanguages = [Locale.Language(identifier: "es-ES")]
-            request.usesLanguageCorrection = true
+            request.usesLanguageCorrection = false  // no "corregir" referencias como CAB-H07Z1-15
             let observations = try await request.perform(on: image)
-            let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-            pages.append(lines.joined(separator: "\n"))
+            let fragments = observations.compactMap { observation -> TextFragment? in
+                guard let text = observation.topCandidates(1).first?.string else { return nil }
+                return TextFragment(text: text, box: observation.boundingBox.cgRect)
+            }
+            pages.append(TableLayout.rows(from: fragments))
         }
         return pages.joined(separator: "\n\n--- página ---\n\n")
+    }
+}
+
+/// Fragmento de texto reconocido con su posición normalizada (0...1, origen abajo a la izquierda).
+struct TextFragment: Sendable, Equatable {
+    let text: String
+    let box: CGRect
+}
+
+/// Reconstruye las filas de una tabla a partir de la posición de cada fragmento.
+///
+/// Vision devuelve el texto en bloques sueltos; en una factura eso mezcla columnas y filas.
+/// Aquí se agrupan los fragmentos cuya altura central coincide (misma línea), se ordenan de
+/// izquierda a derecha y se separan con tabuladores, para que cada línea de factura llegue entera.
+enum TableLayout {
+    static func rows(from fragments: [TextFragment]) -> String {
+        let sorted = fragments.sorted { $0.box.midY > $1.box.midY }  // de arriba abajo
+        var rows: [[TextFragment]] = []
+        for fragment in sorted {
+            if let last = rows.last, let reference = last.first,
+               abs(reference.box.midY - fragment.box.midY) < max(reference.box.height, fragment.box.height) * 0.5 {
+                rows[rows.count - 1].append(fragment)
+            } else {
+                rows.append([fragment])
+            }
+        }
+        return rows
+            .map { $0.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: "\t") }
+            .joined(separator: "\n")
     }
 }

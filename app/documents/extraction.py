@@ -31,7 +31,8 @@ async def extract_text(content: bytes, filename: str, llm: LLMProvider, ocr_enab
         raise DocumentoIlegible("Formato no soportado: sube un PDF o un .txt.")
     try:
         reader = PdfReader(io.BytesIO(content))
-        text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
+        # Modo "layout": conserva las columnas de las tablas (líneas de factura) separadas por espacios
+        text = "\n".join(page.extract_text(extraction_mode="layout") or "" for page in reader.pages).strip()
     except Exception as exc:  # pypdf lanza excepciones variadas con PDFs corruptos
         raise DocumentoIlegible(f"No se puede leer el PDF: {exc}") from exc
     if len(text) >= 50:

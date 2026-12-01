@@ -124,9 +124,11 @@ class FakeProvider:
 
         tipo = "factura" if re.search(r"FACTURA N", text) else "albaran" if re.search(r"ALBAR", text) else "otro"
         lineas = []
-        for row in re.findall(r"^([A-Z0-9][\w+\-]*) \| (.+)$", text, re.M):
-            cols = [c.strip() for c in (row[0] + " | " + row[1]).split("|")]
-            if cols[0] == "REFERENCIA":
+        for raw in text.splitlines():
+            cols = [c.strip() for c in re.split(r"\t+|\s{2,}", raw.strip()) if c.strip()]
+            if len(cols) < 3 or cols[0] in ("REFERENCIA",) or not re.fullmatch(r"[A-Z0-9][\w+\-]*", cols[0]):
+                continue
+            if not re.fullmatch(r"\d+(?:[.,]\d+)?", cols[2]):
                 continue
             ln = {"referencia": cols[0], "descripcion": cols[1], "cantidad": num(cols[2])}
             if len(cols) >= 6:
