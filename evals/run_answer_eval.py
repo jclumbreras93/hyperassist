@@ -53,11 +53,11 @@ def contains(answer: str, item: str) -> bool:
     return any(re.search(rf"(?<![\w.]){re.escape(normalize(alt.strip()))}(?![\w])", norm) for alt in item.split("|"))
 
 
-async def judge(llm, prompt: dict, question: str, answer: str, sources: str) -> dict:
+async def judge(llm, prompt: dict, question: str, answer: str, sources: str, model: str | None) -> dict:
     user = (prompt["user"].replace("{question}", question).replace("{answer}", answer)
             .replace("{sources}", sources))
     res = await llm.chat([{"role": "system", "content": prompt["system"]}, {"role": "user", "content": user}],
-                         json_mode=True, temperature=0)
+                         json_mode=True, temperature=0, model=model)
     try:
         return json.loads(parse_llm_json_raw(res.content))
     except json.JSONDecodeError:
@@ -71,7 +71,7 @@ async def run(use_judge: bool) -> dict:
     await ingest_documents(load_documents(s.docs_dir, all_roles()), llm, store, s.chunk_size, s.chunk_overlap)
     prompt = load_prompt(s.prompts_dir, s.prompt_version)
     pipeline = RAGPipeline(llm, store, prompt, s.top_k, s.prefetch_k, cache=None, small_model=s.small_model or None)
-    judge_prompt = load_prompt(s.prompts_dir, "eval_juez_v1") if use_judge else None
+    judge_prompt = load_prompt(s.prompts_dir, "eval_juez_v2") if use_judge else None
 
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line.strip()]
     detail: list[dict] = []
@@ -102,7 +102,8 @@ async def run(use_judge: bool) -> dict:
                     "citation_ok": case["expected_doc"] in cited}
             if judge_prompt and resp.citations:
                 srcs, _ = await pipeline.retrieve(case["question"], case["role"])
-                verdict = await judge(llm, judge_prompt, case["question"], resp.answer, format_sources(srcs))
+                verdict = await judge(llm, judge_prompt, case["question"], resp.answer, format_sources(srcs),
+                                      s.judge_model or None)
                 row["judge"] = verdict
                 if verdict.get("fiel") is not None:
                     judged += 1
@@ -115,6 +116,8 @@ async def run(use_judge: bool) -> dict:
         "provider": s.llm_provider,
         "model": s.chat_model,
         "small_model": s.small_model or None,
+        "judge_model": (s.judge_model or s.chat_model) if use_judge else None,
+        "judge_prompt": judge_prompt["version"] if judge_prompt else None,
         "prompt_version": prompt["version"],
         "cases": len(cases),
         "metrics": {

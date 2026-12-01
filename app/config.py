@@ -54,6 +54,7 @@ class Settings(BaseSettings):
 
     # --- LLMOps ----------------------------------------------------------------
     small_model: str = "ministral-8b-latest"  # vacío = router desactivado
+    judge_model: str = "mistral-large-latest"  # el juez debe ser más capaz que el modelo evaluado
     cache_enabled: bool = True
     cache_threshold: float = 0.95
     cache_ttl_hours: int = 24 * 7
