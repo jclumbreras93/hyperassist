@@ -53,3 +53,24 @@ def test_comprobacion_de_hechos_de_la_evaluacion():
     assert contains(texto, "0.5") and contains(texto, "mω")
     assert contains("PIA de 25A con cable de 6mm2", "25 a") and contains("cable de 6mm2", "6 mm")
     assert not contains("250 A y 16 mm²", "25 a") and not contains("16 mm²", "6 mm")
+
+
+
+def test_juez_con_texto_alrededor_del_json():
+    import asyncio
+
+    from app.llm.base import ChatResult, Usage
+    from evals.run_answer_eval import judge
+
+    class Judge:
+        def __init__(self, content):
+            self.content = content
+
+        async def chat(self, *_, **__):
+            return ChatResult(self.content, Usage("j"))
+
+    prompt = {"system": "s", "user": "{question}{answer}{sources}"}
+    texto = 'Tras revisar las fuentes: {"fiel": "true", "responde": 4, "motivo": "ok"} Fin.'
+    assert asyncio.run(judge(Judge(texto), prompt, "q", "a", "s", None))["fiel"] is True
+    malo = asyncio.run(judge(Judge("no sé"), prompt, "q", "a", "s", None))
+    assert malo["fiel"] is None and malo["raw"] == "no sé"

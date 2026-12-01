@@ -21,7 +21,7 @@ def test_ask_returns_answer_with_valid_citations_and_meta(client):
     assert body["citations"], "la respuesta debe venir citada"
     assert body["citations"][0]["doc_id"] == "normativa/itc-bt-25-viviendas"
     meta = body["meta"]
-    assert meta["prompt_version"] == "rag_answer_v2"
+    assert meta["prompt_version"] == "rag_answer_v3"
     assert meta["chunks_retrieved"] > 0
     assert meta["latency_ms"] >= 0
 

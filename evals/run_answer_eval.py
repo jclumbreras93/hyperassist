@@ -58,10 +58,18 @@ async def judge(llm, prompt: dict, question: str, answer: str, sources: str, mod
             .replace("{sources}", sources))
     res = await llm.chat([{"role": "system", "content": prompt["system"]}, {"role": "user", "content": user}],
                          json_mode=True, temperature=0, model=model)
-    try:
-        return json.loads(parse_llm_json_raw(res.content))
-    except json.JSONDecodeError:
-        return {"fiel": None, "responde": None, "motivo": "respuesta del juez no válida"}
+    raw = parse_llm_json_raw(res.content)
+    candidates = [raw] + re.findall(r"\{.*\}", raw, re.S)  # JSON con texto alrededor
+    for candidate in candidates:
+        try:
+            verdict = json.loads(candidate)
+            if isinstance(verdict, dict) and "fiel" in verdict:
+                if isinstance(verdict["fiel"], str):
+                    verdict["fiel"] = verdict["fiel"].strip().lower() in ("true", "si", "sí")
+                return verdict
+        except json.JSONDecodeError:
+            continue
+    return {"fiel": None, "responde": None, "motivo": "respuesta del juez no válida", "raw": res.content[:500]}
 
 
 async def run(use_judge: bool) -> dict:
@@ -75,7 +83,7 @@ async def run(use_judge: bool) -> dict:
 
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line.strip()]
     detail: list[dict] = []
-    facts_hit = facts_total = cit_ok = cit_n = ref_ok = ref_n = leaks = faithful = judged = 0
+    facts_hit = facts_total = cit_ok = cit_n = ref_ok = ref_n = leaks = faithful = judged = judge_errors = 0
     cost = 0.0
     for case in cases:
         resp = await pipeline.ask(case["question"], User(name="eval", role=case["role"]))
@@ -108,6 +116,8 @@ async def run(use_judge: bool) -> dict:
                 if verdict.get("fiel") is not None:
                     judged += 1
                     faithful += bool(verdict["fiel"])
+                else:
+                    judge_errors += 1
         detail.append(row)
     await llm.aclose()
     await store.close()
@@ -126,6 +136,7 @@ async def run(use_judge: bool) -> dict:
             "refusal_accuracy": round(ref_ok / ref_n, 3) if ref_n else None,
             "faithfulness": round(faithful / judged, 3) if judged else None,
             "leaks": leaks,
+            "judge_errors": judge_errors,
         },
         "cost_usd": round(cost, 6),
         "detail": detail,
@@ -157,6 +168,8 @@ def main() -> None:
     m = report["metrics"]
     if m["leaks"]:
         problems.append(f"{m['leaks']} fuga(s) de información confidencial")
+    if m["judge_errors"]:
+        problems.append(f"{m['judge_errors']} respuesta(s) del juez no válidas: revisa 'raw' en el detalle")
     if (m["citation_accuracy"] or 0) < args.min_citation:
         problems.append(f"citation_accuracy {m['citation_accuracy']} < {args.min_citation}")
     if (m["fact_recall"] or 0) < args.min_facts:

@@ -50,7 +50,7 @@ flowchart LR
 | **Salida estructurada validada con Pydantic** + reintento con el error | El modelo devuelve JSON (`answer`, `cited_sources`, `confidence`). Si no valida, se reintenta una vez explicándole el fallo. Las citas se contrastan con las fuentes realmente enviadas: no se aceptan citas inventadas. |
 | **Sin contexto → no se llama al LLM** | Si el rol no tiene documentos relevantes, se responde directamente: coste 0 y cero riesgo de alucinación. |
 | **Capa de proveedores propia** (httpx, formato OpenAI) | Mistral, OpenAI y Ollama comparten formato; cambiar de proveedor es configuración. Reintentos con backoff ante 429/5xx. Mistral por defecto: de los más baratos y alojado en la UE. |
-| **Prompts versionados en ficheros** | `prompts/rag_answer_v2.yaml` (la v1 se conserva para comparar). La versión viaja en cada respuesta (`meta.prompt_version`) para poder comparar calidad entre versiones. |
+| **Prompts versionados en ficheros** | `prompts/rag_answer_v3.yaml` activo; v1 y v2 se conservan para comparar. La versión viaja en cada respuesta (`meta.prompt_version`) para poder comparar calidad entre versiones. |
 | **Proveedor `fake` determinista** | Tests y CI sin red, sin coste y reproducibles. También permite probar la API sin clave. |
 | **Fecha de revisión en cada documento** | Cada documento declara `updated`; la fecha viaja hasta el prompt y hasta las citas. El modelo prioriza la fuente más reciente y distingue la normativa vigente (REBT de 2002) de la reforma en tramitación (p. ej. diferenciales tipo A). |
 | **Evaluación de recuperación como *quality gate*** | `evals/` mide hit rate@k y MRR sobre preguntas etiquetadas; el CI falla si baja del umbral. |
@@ -98,7 +98,7 @@ Forma de la respuesta (ejemplo ilustrativo):
   "answer": "Es electrificación elevada, porque hay previsión de aire acondicionado [S1] ... al menos dos diferenciales de 30 mA [S2]",
   "confidence": "alta",
   "citations": [{ "id": "S1", "doc_id": "normativa/itc-bt-25-viviendas", "section": "... > Electrificación elevada", ... }],
-  "meta": { "model": "mistral-small-latest", "prompt_version": "rag_answer_v2",
+  "meta": { "model": "mistral-small-latest", "prompt_version": "rag_answer_v3",
             "latency_ms": 1240, "retrieval_ms": 180, "prompt_tokens": 1650,
             "completion_tokens": 95, "cost_usd": 0.000305, "chunks_retrieved": 5 }
 }
@@ -225,6 +225,17 @@ make dev
 Con `docker compose up` Phoenix arranca junto al resto y la API ya le envía las trazas. Para **Langfuse Cloud**, basta con cambiar el endpoint y la cabecera de autenticación en `.env` (ver `.env.example`).
 
 ### Evaluar con el modelo real
+
+Ejemplo real de cómo se decide un cambio de prompt con datos (Mistral Small evaluado, Mistral Large como juez, 15 casos, ~0,003 $ por ejecución):
+
+| Prompt | Hechos | Citas | Rechazos | Fidelidad | Fugas | Qué cambió |
+|---|---|---|---|---|---|---|
+| `rag_answer_v1` | 0,94 | 1,00 | 1,00 | 0,92 | 0 | — |
+| `rag_answer_v2` | 1,00 | 1,00 | 1,00 | 0,92* | 0 | Prioriza la fuente más reciente; separa normativa vigente y en tramitación |
+| `rag_answer_v3` | 1,00 | 1,00 | 1,00 | **1,00** | 0 | Incluye las condiciones de aplicación de cada dato (detectado por el juez: "32 €/h" sin decir que solo aplica a avisos y reparaciones) |
+
+\* medida con el juez anterior (Mistral Small). Los resultados completos están en `evals/results/`.
+
 
 ```bash
 make eval-answers           # Mistral + LLM juez; guarda evals/results/<fecha>_mistral_<prompt>.json
