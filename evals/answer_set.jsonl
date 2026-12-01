@@ -1,4 +1,4 @@
-{"id": "c3-seccion", "question": "¿Qué sección y qué automático lleva el circuito C3 de cocina y horno?", "role": "tecnico", "expected_doc": "normativa/itc-bt-25-viviendas", "must_include": ["6 mm", "25 a"]}
+{"id": "c3-seccion", "question": "¿Qué sección y qué automático lleva el circuito C3 de cocina y horno?", "role": "tecnico", "expected_doc": "normativa/itc-bt-25-viviendas", "must_include": ["6 mm", "25 a|25 amperios"]}
 {"id": "aa-elevada", "question": "Si la vivienda tiene aire acondicionado, ¿qué grado de electrificación le corresponde?", "role": "tecnico", "expected_doc": "normativa/itc-bt-25-viviendas", "must_include": ["elevada"]}
 {"id": "dif-8-circuitos", "question": "¿Cuántos diferenciales necesito como mínimo si la vivienda tiene ocho circuitos?", "role": "jefe_obra", "expected_doc": "normativa/itc-bt-25-viviendas", "must_include": ["2|dos"]}
 {"id": "ip-volumen1", "question": "¿Qué grado de protección IP mínimo se exige en el volumen 1 del baño?", "role": "tecnico", "expected_doc": "normativa/itc-bt-27-banos", "must_include": ["ipx4"]}
