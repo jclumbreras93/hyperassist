@@ -10,3 +10,9 @@ build/
 dist/
 .DS_Store
 *.db
+
+# iOS (el proyecto se genera con XcodeGen)
+ios/*.xcodeproj/
+ios/Hyperassist/Info.plist
+xcuserdata/
+DerivedData/

@@ -1,0 +1,38 @@
+{
+  "answer": "Sección mínima 6 mm², interruptor automático de 25 A. [S1]",
+  "confidence": "media",
+  "citations": [
+    {
+      "id": "S1",
+      "doc_id": "normativa/itc-bt-25-viviendas",
+      "title": "Guía interna ITC-BT-25 — Instalaciones interiores en viviendas",
+      "section": "ITC-BT-25 — Número de circuitos y características > Circuitos de la electrificación básica > C3 — Cocina y horno",
+      "source": "Resumen interno basado en el REBT (RD 842/2002), ITC-BT-25. Verificar siempre en el BOE.",
+      "updated": "2026-12-01",
+      "snippet": "Sección mínima 6 mm², interruptor automático de 25 A. Base de 25 A 2p+T. Es el circuito de la placa de cocina (vitrocerámica o inducción) y el horno."
+    }
+  ],
+  "meta": {
+    "request_id": "9f3fb241e8fc",
+    "model": "ministral-8b-latest",
+    "prompt_version": "rag_answer_v3",
+    "latency_ms": 9,
+    "retrieval_ms": 8,
+    "llm_ms": 1,
+    "prompt_tokens": 432,
+    "completion_tokens": 15,
+    "cost_usd": 0.0,
+    "chunks_retrieved": 5,
+    "route": "simple",
+    "cache_hit": false,
+    "cache_similarity": null
+  },
+  "aviso_ia": "Respuesta generada por un sistema de IA a partir de la documentación interna. Verifica los datos críticos antes de usarlos.",
+  "privacidad": {
+    "politica": "mask",
+    "datos_personales_detectados": [
+      "dni",
+      "nombre"
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+# Proyecto Xcode generado con XcodeGen (el .xcodeproj no se versiona):
+#   brew install xcodegen && cd ios && xcodegen && open Hyperassist.xcodeproj
+name: Hyperassist
+options:
+  bundleIdPrefix: es.hyperassist
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: es
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Pon aquí tu Team ID (o elígelo en Xcode > Signing & Capabilities) para instalar en un iPhone real
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  Hyperassist:
+    type: application
+    platform: iOS
+    sources:
+      - path: Hyperassist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: es.hyperassist.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Hyperassist/Info.plist
+      properties:
+        CFBundleDisplayName: Hyperassist
+        CFBundleDevelopmentRegion: es
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSMicrophoneUsageDescription: "Para dictar preguntas por voz en obra."
+        NSSpeechRecognitionUsageDescription: "Para convertir tu voz en texto. Siempre que el dispositivo lo permite, se hace en el propio iPhone."
+        NSCameraUsageDescription: "Para escanear albaranes y facturas. El texto se lee en el iPhone; la imagen no se envía."
+        NSLocalNetworkUsageDescription: "Para conectar con el servidor de Hyperassist en tu red local."
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+
+  HyperassistTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: HyperassistTests
+    dependencies:
+      - target: Hyperassist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: es.hyperassist.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Hyperassist:
+    build:
+      targets:
+        Hyperassist: all
+        HyperassistTests: [test]
+    test:
+      targets:
+        - HyperassistTests

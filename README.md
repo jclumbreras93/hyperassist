@@ -25,7 +25,8 @@ Antes de dedicarme al software trabajé como técnico electricista (baja y media
 | 3 | Automatización documental: facturas y albaranes → extracción estructurada → validación → conciliación con el pedido → tareas de revisión | ✅ |
 | 4 | LLMOps: trazas OpenTelemetry (Langfuse/Phoenix), métricas persistentes, detección de degradación, evaluación de respuestas con histórico, router de modelos, caché semántica | ✅ |
 | 5a | RGPD y Reglamento de IA: seudonimización de datos personales, auditoría, transparencia (art. 50), plazos de conservación, endpoint europeo y modelo local | ✅ |
-| 5b | App iOS (SwiftUI) para técnicos y material de preventa | 🔜 |
+| 5b | App iOS en SwiftUI: consultas por voz, presupuestos, escáner de albaranes con OCR en el dispositivo, tareas ([ios/](ios/README.md)) | ✅ |
+| 6 | Material de preventa; versión Android con Skip | 🔜 |
 
 ## Arquitectura (fase 1)
 
@@ -337,6 +338,7 @@ data/catalog/          # catálogo de precios y compras de ejemplo (proveedores,
 data/samples/          # facturas y albaranes de ejemplo en PDF
 scripts/               # generador de los PDFs de ejemplo
 docs/                  # cumplimiento RGPD y Reglamento de IA
+ios/                   # app iOS en SwiftUI (XcodeGen, Swift 6, Swift Testing)
 evals/                 # evaluación de recuperación y de respuestas; histórico en evals/results/
 tests/
 ```

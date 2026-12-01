@@ -1,0 +1,355 @@
+{
+  "estado": "completo",
+  "resumen": "Presupuesto estimado generado con el proveedor de pruebas.",
+  "supuestos": [
+    "Puntos de luz estimados: 90 m² / 6 = 15 (criterio PC-02).",
+    "Tomas de uso general (C2) estimadas: 90 m² / 5 = 18 (criterio PC-02).",
+    "Tomas C5 estimadas: 3 en cocina + 2 por baño = 5 (criterio PC-02).",
+    "Puntos estimados por superficie (1 luz/6 m², 1 toma/5 m²)."
+  ],
+  "exclusiones": [
+    "Ayudas de albañilería (apertura y tapado de rozas, remates y pintura).",
+    "Luminarias, lámparas y aparatos receptores, salvo que se indique lo contrario.",
+    "Tasas de la compañía distribuidora y derechos de acometida."
+  ],
+  "advertencias": [
+    "El descuento del 8 % supera el 5 % permitido sin aprobación: requiere aprobación de dirección.",
+    "Borrador generado con IA: debe revisarlo un jefe de obra antes de enviarlo al cliente."
+  ],
+  "circuitos": {
+    "estimaciones": [
+      "Puntos de luz estimados: 90 m² / 6 = 15 (criterio PC-02).",
+      "Tomas de uso general (C2) estimadas: 90 m² / 5 = 18 (criterio PC-02).",
+      "Tomas C5 estimadas: 3 en cocina + 2 por baño = 5 (criterio PC-02)."
+    ],
+    "puntos_luz": 15,
+    "puntos_luz_conmutados_sugeridos": 3,
+    "tomas_uso_general": 18,
+    "tomas_bano_cocina": 5,
+    "grado": "elevada",
+    "motivos_elevada": [
+      "previsión de aire acondicionado"
+    ],
+    "potencia_minima_w": 9200,
+    "iga_a": 40,
+    "circuitos": [
+      {
+        "codigo": "C1",
+        "uso": "Iluminación",
+        "seccion_mm2": 1.5,
+        "pia_a": 10,
+        "puntos": 15
+      },
+      {
+        "codigo": "C2",
+        "uso": "Tomas de uso general y frigorífico",
+        "seccion_mm2": 2.5,
+        "pia_a": 16,
+        "puntos": 18
+      },
+      {
+        "codigo": "C3",
+        "uso": "Cocina y horno",
+        "seccion_mm2": 6.0,
+        "pia_a": 25,
+        "puntos": 1
+      },
+      {
+        "codigo": "C4",
+        "uso": "Lavadora, lavavajillas y termo",
+        "seccion_mm2": 4.0,
+        "pia_a": 20,
+        "puntos": 3
+      },
+      {
+        "codigo": "C5",
+        "uso": "Tomas de baño y auxiliares de cocina",
+        "seccion_mm2": 2.5,
+        "pia_a": 16,
+        "puntos": 5
+      },
+      {
+        "codigo": "C9",
+        "uso": "Aire acondicionado",
+        "seccion_mm2": 6.0,
+        "pia_a": 25,
+        "puntos": null
+      }
+    ],
+    "num_circuitos": 6,
+    "diferenciales_minimos": 2,
+    "partidas_cuadro": [
+      {
+        "codigo": "CGP-ELE",
+        "cantidad": 1,
+        "motivo": "Cuadro de electrificación elevada (incluye 2 diferenciales)"
+      },
+      {
+        "codigo": "CIR-CLIMA",
+        "cantidad": 1,
+        "motivo": "Circuitos C8/C9"
+      }
+    ],
+    "avisos": [],
+    "norma": "ITC-BT-25 (REBT, RD 842/2002)"
+  },
+  "presupuesto": {
+    "lineas": [
+      {
+        "codigo": "PL-SEN",
+        "descripcion": "Punto de luz sencillo (mecanismo, tubo y cableado 1,5 mm²)",
+        "unidad": "ud",
+        "cantidad": 15.0,
+        "precio_unitario": 42.0,
+        "importe": 630.0,
+        "nota": null
+      },
+      {
+        "codigo": "TC-16",
+        "descripcion": "Toma de corriente 16 A de uso general (2,5 mm²)",
+        "unidad": "ud",
+        "cantidad": 23.0,
+        "precio_unitario": 40.0,
+        "importe": 920.0,
+        "nota": null
+      },
+      {
+        "codigo": "TC-25",
+        "descripcion": "Toma de 25 A para cocina/horno (6 mm²)",
+        "unidad": "ud",
+        "cantidad": 1.0,
+        "precio_unitario": 75.0,
+        "importe": 75.0,
+        "nota": null
+      },
+      {
+        "codigo": "TC-C4",
+        "descripcion": "Toma para lavadora, lavavajillas o termo (circuito C4)",
+        "unidad": "ud",
+        "cantidad": 3.0,
+        "precio_unitario": 55.0,
+        "importe": 165.0,
+        "nota": null
+      },
+      {
+        "codigo": "TT-PICA",
+        "descripcion": "Toma de tierra con pica de 2 m y medición",
+        "unidad": "ud",
+        "cantidad": 1.0,
+        "precio_unitario": 140.0,
+        "importe": 140.0,
+        "nota": null
+      },
+      {
+        "codigo": "CIE",
+        "descripcion": "Emisión y tramitación del CIE (boletín)",
+        "unidad": "ud",
+        "cantidad": 1.0,
+        "precio_unitario": 150.0,
+        "importe": 150.0,
+        "nota": null
+      },
+      {
+        "codigo": "CGP-ELE",
+        "descripcion": "Cuadro general con electrificación elevada (IGA 40 A, 2 diferenciales tipo A 30 mA, hasta 10 PIAs)",
+        "unidad": "ud",
+        "cantidad": 1.0,
+        "precio_unitario": 560.0,
+        "importe": 560.0,
+        "nota": null
+      },
+      {
+        "codigo": "CIR-CLIMA",
+        "descripcion": "Circuito dedicado de calefacción o aire acondicionado (C8/C9, 6 mm², hasta 15 m)",
+        "unidad": "ud",
+        "cantidad": 1.0,
+        "precio_unitario": 95.0,
+        "importe": 95.0,
+        "nota": null
+      },
+      {
+        "codigo": "DESM-VIV",
+        "descripcion": "Desmontaje y retirada de la instalación existente en reforma integral (por m² útil)",
+        "unidad": "m2",
+        "cantidad": 90.0,
+        "precio_unitario": 3.5,
+        "importe": 315.0,
+        "nota": null
+      }
+    ],
+    "subtotal": 3050.0,
+    "descuento_pct": 8.0,
+    "descuento": 244.0,
+    "base_imponible": 2806.0,
+    "iva_pct": 21,
+    "iva": 589.26,
+    "total": 3395.26,
+    "requiere_aprobacion": true,
+    "avisos": [
+      "El descuento del 8 % supera el 5 % permitido sin aprobación: requiere aprobación de dirección."
+    ]
+  },
+  "revision": {
+    "ok": true,
+    "comprobaciones": [
+      {
+        "regla": "partida_CGP-BAS",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "CGP-BAS: 0 (correcto)."
+      },
+      {
+        "regla": "partida_CGP-ELE",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "CGP-ELE: 1 (correcto)."
+      },
+      {
+        "regla": "partida_DIF-A",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "DIF-A: 0 (correcto)."
+      },
+      {
+        "regla": "partida_CIR-CLIMA",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "CIR-CLIMA: 1 (correcto)."
+      },
+      {
+        "regla": "partida_CIR-AUX",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "CIR-AUX: 0 (correcto)."
+      },
+      {
+        "regla": "puntos_de_luz",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "15 puntos de luz (correcto)."
+      },
+      {
+        "regla": "tomas_16A",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "23 tomas de 16 A (correcto)."
+      },
+      {
+        "regla": "toma_cocina_C3",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "Toma de cocina y horno C3 incluida."
+      },
+      {
+        "regla": "tomas_C4",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "3 tomas C4 (correcto)."
+      },
+      {
+        "regla": "cie",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "CIE incluido."
+      },
+      {
+        "regla": "toma_tierra",
+        "ok": true,
+        "gravedad": "aviso",
+        "detalle": "Toma de tierra incluida."
+      },
+      {
+        "regla": "mano_obra_no_duplicada",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "Correcto."
+      },
+      {
+        "regla": "desplazamiento_incluido",
+        "ok": true,
+        "gravedad": "error",
+        "detalle": "Correcto."
+      }
+    ]
+  },
+  "presupuesto_id": 1,
+  "fuentes": [],
+  "traza": [
+    {
+      "paso": 1,
+      "herramienta": "calcular_circuitos",
+      "argumentos": {
+        "superficie_m2": 90.0,
+        "banos": 2,
+        "aire_acondicionado": true,
+        "calefaccion_electrica": false,
+        "secadora": false,
+        "domotica": false
+      },
+      "ok": true,
+      "ms": 0
+    },
+    {
+      "paso": 2,
+      "herramienta": "calcular_presupuesto",
+      "argumentos": {
+        "lineas": [
+          {
+            "codigo": "PL-SEN",
+            "cantidad": 15
+          },
+          {
+            "codigo": "TC-16",
+            "cantidad": 23
+          },
+          {
+            "codigo": "TC-25",
+            "cantidad": 1
+          },
+          {
+            "codigo": "TC-C4",
+            "cantidad": 3
+          },
+          {
+            "codigo": "TT-PICA",
+            "cantidad": 1
+          },
+          {
+            "codigo": "CIE",
+            "cantidad": 1
+          },
+          {
+            "codigo": "CGP-ELE",
+            "cantidad": 1
+          },
+          {
+            "codigo": "CIR-CLIMA",
+            "cantidad": 1
+          },
+          {
+            "codigo": "DESM-VIV",
+            "cantidad": 90.0
+          }
+        ],
+        "descuento_pct": 8.0
+      },
+      "ok": true,
+      "ms": 3
+    }
+  ],
+  "meta": {
+    "request_id": "21221cb1cb17",
+    "model": "fake-chat",
+    "prompt_version": "agente_presupuestos_v6",
+    "pasos": 3,
+    "latency_ms": 4,
+    "prompt_tokens": 3029,
+    "completion_tokens": 60,
+    "cost_usd": 0.0
+  },
+  "aviso_ia": "Respuesta generada por un sistema de IA a partir de la documentación interna. Verifica los datos críticos antes de usarlos.",
+  "privacidad": {
+    "politica": "mask",
+    "datos_personales_detectados": []
+  }
+}

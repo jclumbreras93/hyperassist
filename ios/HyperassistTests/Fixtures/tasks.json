@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "creado": "2026-12-01T21:46:31.529339",
+    "documento_id": 3,
+    "tipo": "discrepancia",
+    "descripcion": "Factura F-2026-1203 — DIF-A-40-30: facturado a 52.30 €, pactado a 48.90 € (diferencia +6.80 € en 2 uds). | DIF-A-40-30: se facturan 2 (ya facturadas 2) de 2 pedidas. | DIF-A-40-30: se facturan 2 pero solo constan 2 recibidas en albaranes registrados. | PIA-1P+N-16: se facturan 6 (ya facturadas 6) de 6 pedidas. | PIA-1P+N-16: se facturan 6 pero solo constan 6 recibidas en albaranes registrados. | PORTES no figura en el pedido PED-2026-031.",
+    "asignado_rol": "administracion",
+    "estado": "abierta",
+    "resuelto_por": null,
+    "resolucion": null,
+    "comentario": null,
+    "resuelto": null
+  }
+]

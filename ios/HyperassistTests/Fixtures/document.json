@@ -1,0 +1,96 @@
+{
+  "documento_id": 3,
+  "tipo": "factura",
+  "estado": "bloqueada",
+  "proveedor": "<documento nombre=\"03_factura_F-2026-1203_precio_distinto.pdf\">",
+  "numero": "F-2026-1203",
+  "pedido": "PED-2026-031",
+  "total": 219.13,
+  "vencimiento": null,
+  "errores_validacion": [],
+  "discrepancias": [
+    {
+      "tipo": "precio_distinto",
+      "detalle": "DIF-A-40-30: facturado a 52.30 €, pactado a 48.90 € (diferencia +6.80 € en 2 uds).",
+      "referencia": "DIF-A-40-30"
+    },
+    {
+      "tipo": "exceso_facturado",
+      "detalle": "DIF-A-40-30: se facturan 2 (ya facturadas 2) de 2 pedidas.",
+      "referencia": "DIF-A-40-30"
+    },
+    {
+      "tipo": "no_recibido",
+      "detalle": "DIF-A-40-30: se facturan 2 pero solo constan 2 recibidas en albaranes registrados.",
+      "referencia": "DIF-A-40-30"
+    },
+    {
+      "tipo": "exceso_facturado",
+      "detalle": "PIA-1P+N-16: se facturan 6 (ya facturadas 6) de 6 pedidas.",
+      "referencia": "PIA-1P+N-16"
+    },
+    {
+      "tipo": "no_recibido",
+      "detalle": "PIA-1P+N-16: se facturan 6 pero solo constan 6 recibidas en albaranes registrados.",
+      "referencia": "PIA-1P+N-16"
+    },
+    {
+      "tipo": "linea_no_pedida",
+      "detalle": "PORTES no figura en el pedido PED-2026-031.",
+      "referencia": "PORTES"
+    }
+  ],
+  "tarea_id": 1,
+  "datos": {
+    "tipo": "factura",
+    "numero": "F-2026-1203",
+    "fecha": "2026-11-28",
+    "proveedor_nombre": "<documento nombre=\"03_factura_F-2026-1203_precio_distinto.pdf\">",
+    "proveedor_cif": "B10293843",
+    "pedido": "PED-2026-031",
+    "albaranes": [
+      "ALB-7781"
+    ],
+    "lineas": [
+      {
+        "referencia": "DIF-A-40-30",
+        "descripcion": "Interruptor diferencial tipo A 2P 40 A 30 mA",
+        "cantidad": 2.0,
+        "precio_unitario": 52.3,
+        "descuento_pct": 0.0,
+        "importe": 104.6
+      },
+      {
+        "referencia": "PIA-1P+N-16",
+        "descripcion": "Interruptor automatico 1P+N 16 A curva C",
+        "cantidad": 6.0,
+        "precio_unitario": 9.75,
+        "descuento_pct": 0.0,
+        "importe": 58.5
+      },
+      {
+        "referencia": "PORTES",
+        "descripcion": "Portes y embalaje",
+        "cantidad": 1.0,
+        "precio_unitario": 18.0,
+        "descuento_pct": 0.0,
+        "importe": 18.0
+      }
+    ],
+    "base_imponible": 181.1,
+    "iva_pct": 21.0,
+    "iva": 38.03,
+    "total": 219.13
+  },
+  "meta": {
+    "metodo_lectura": "pdf_texto",
+    "caracteres": 664,
+    "model": "fake-chat",
+    "prompt_version": "extraccion_documentos_v1",
+    "prompt_tokens": 120,
+    "completion_tokens": 150,
+    "cost_usd": 0.0,
+    "latency_ms": 4,
+    "pedido_obra": "Reforma integral vivienda 90 m² (Plasencia)"
+  }
+}
