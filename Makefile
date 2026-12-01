@@ -1,10 +1,15 @@
-.PHONY: install dev test lint eval eval-answers up down demo infra observability local
+
+.PHONY: install dev dev-lan test lint eval eval-answers up down demo infra observability local
 
 install:
 	pip install -e ".[dev]"
 
 dev:  ## API en local con Qdrant en memoria
 	uvicorn app.main:app --reload
+
+dev-lan:  ## API accesible desde otros dispositivos de la red (iPhone real): http://<IP-del-Mac>:8000
+	@echo "IP del Mac: $$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)"
+	uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 demo:  ## API sin clave ni red (proveedor fake)
 	LLM_PROVIDER=fake EMBEDDING_DIM=256 uvicorn app.main:app --reload
