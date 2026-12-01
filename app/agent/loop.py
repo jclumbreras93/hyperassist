@@ -21,6 +21,10 @@ from app.llm.base import LLMProvider, Usage
 log = logging.getLogger(__name__)
 
 
+NUDGE = ("Ya tienes el cálculo de circuitos. Llama ahora a calcular_presupuesto con los códigos del catálogo "
+         "y las cantidades, y después responde con el JSON final.")
+
+
 class AgentFinal(BaseModel):
     resumen: str
     supuestos: list[str] = Field(default_factory=list)
@@ -60,9 +64,12 @@ class BudgetResponse(BaseModel):
 
 
 class BudgetAgent:
-    def __init__(self, llm: LLMProvider, prompt: dict, max_steps: int = 8) -> None:
+    def __init__(self, llm: LLMProvider, prompt: dict, catalog: dict | None = None, max_steps: int = 10) -> None:
         self.llm = llm
         self.prompt = prompt
+        codes = "\n".join(f"  - {i['codigo']}: {i['descripcion']} ({i['unidad']})"
+                          for i in (catalog or {}).get("precios", []))
+        self.system = prompt["system"].replace("{catalogo}", codes.strip() or "(usa consultar_precios)")
         self.max_steps = max_steps
         self.tool_schemas = [t.schema() for t in TOOLS.values()]
 
@@ -70,13 +77,16 @@ class BudgetAgent:
         t0 = time.perf_counter()
         usage = Usage(model=getattr(self.llm, "chat_model", "unknown"))
         messages: list[dict] = [
-            {"role": "system", "content": self.prompt["system"]},
+            {"role": "system", "content": self.system},
             {"role": "user", "content": request},
         ]
         trace: list[TraceStep] = []
         final: AgentFinal | None = None
 
         for step in range(1, self.max_steps + 1):
+            if step >= self.max_steps - 1 and ctx.state.circuitos and not ctx.state.presupuesto:
+                # Red de seguridad: si el agente se entretiene, se le pide cerrar el presupuesto.
+                messages.append({"role": "user", "content": NUDGE})
             result = await self.llm.chat(messages, tools=self.tool_schemas, temperature=0)
             usage.prompt_tokens += result.usage.prompt_tokens
             usage.completion_tokens += result.usage.completion_tokens
@@ -95,7 +105,8 @@ class BudgetAgent:
                 messages.append({"role": "tool", "tool_call_id": call.id, "name": call.name,
                                  "content": json.dumps(output, ensure_ascii=False, default=str)})
         else:
-            log.warning("El agente agotó %d pasos sin respuesta final", self.max_steps)
+            log.warning("El agente agotó %d pasos sin respuesta final", self.max_steps,
+                        extra={"extra_fields": {"traza": [t.model_dump() for t in trace]}})
 
         state = ctx.state
         if final is None:

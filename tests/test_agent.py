@@ -58,3 +58,53 @@ async def _tool_errors():
     assert not ok and "XX" in out["error"]
     out, ok = await execute_tool("no_existe", "{}", ctx)
     assert not ok
+
+
+def test_prompt_incluye_codigos_del_catalogo(client):
+    agent = client.app.state.agent
+    assert "PL-SEN" in agent.system and "CIR-CLIMA" in agent.system
+    assert "{catalogo}" not in agent.system
+
+
+def test_agente_distraido_recibe_aviso_y_cierra_presupuesto():
+    """Si el modelo se entretiene consultando precios, el bucle le pide cerrar antes de agotar pasos."""
+    asyncio.run(_distracted())
+
+
+async def _distracted():
+    from app.agent.loop import NUDGE, BudgetAgent
+    from app.agent.tools import AgentState, ToolContext
+    from app.db import build_engine, init_db, load_catalog
+    from app.llm.base import ChatResult, ToolCall, Usage
+    from app.schemas import User
+    from tests.test_budget import ROOT
+
+    class DistractedLLM:
+        chat_model = "stub"
+
+        def __init__(self):
+            self.n = 0
+
+        async def chat(self, messages, **_):
+            self.n += 1
+            usage = Usage("stub", 10, 5)
+            if self.n == 1:
+                args = {"superficie_m2": 80, "puntos_luz": 14, "tomas_uso_general": 16, "tomas_bano_cocina": 4}
+                return ChatResult("", usage, [ToolCall("c1", "calcular_circuitos", json.dumps(args))])
+            if messages[-1]["content"] == NUDGE:
+                lineas = [{"codigo": "CGP-BAS", "cantidad": 1}, {"codigo": "CIE", "cantidad": 1}]
+                return ChatResult("", usage, [ToolCall(f"c{self.n}", "calcular_presupuesto",
+                                                       json.dumps({"lineas": lineas}))])
+            if messages[-1].get("name") == "calcular_presupuesto":
+                return ChatResult('{"resumen": "ok"}', usage)
+            return ChatResult("", usage, [ToolCall(f"c{self.n}", "consultar_precios", "{}")])
+
+    catalog = load_catalog(ROOT / "data" / "catalog" / "precios_2026.yaml")
+    engine = build_engine("sqlite:///:memory:")
+    init_db(engine, catalog)
+    agent = BudgetAgent(DistractedLLM(), {"system": "{catalogo}", "version": "t"}, catalog, max_steps=6)
+    ctx = ToolContext(engine=engine, pipeline=None, user=User(name="t", role="jefe_obra"), descuento_max_pct=5,
+                      state=AgentState())
+    res = await agent.run("piso de 80 m²", ctx)
+    assert res.estado == "completo"
+    assert res.presupuesto.total == round((320 + 150) * 1.21, 2)

@@ -43,7 +43,8 @@ async def lifespan(app: FastAPI):
     app.state.catalog = db.load_catalog(s.catalog_file)
     db.init_db(app.state.engine, app.state.catalog)
     app.state.agent = BudgetAgent(
-        app.state.llm, load_prompt(s.prompts_dir, s.agent_prompt_version), max_steps=s.agent_max_steps
+        app.state.llm, load_prompt(s.prompts_dir, s.agent_prompt_version), app.state.catalog,
+        max_steps=s.agent_max_steps,
     )
     if s.auto_ingest and await app.state.store.count() == 0:
         log.info("Colección vacía: indexando documentos de ejemplo", extra={"extra_fields": await run_ingest(app)})
