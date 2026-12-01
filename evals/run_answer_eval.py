@@ -43,6 +43,7 @@ def normalize(text: str) -> str:
     """Minúsculas, sin tildes, sin markdown, decimales con punto y "25A" → "25 a"."""
     text = strip_accents(text.lower())
     text = re.sub(r"[*_`#]", "", text)
+    text = re.sub(r"mm[²2]", "mm", text)  # "6 mm²" / "6 mm2" → "6 mm"
     text = re.sub(r"(\d),(\d)", r"\1.\2", text)
     return re.sub(r"(\d)(a|mm|ma|v|w)\b", r"\1 \2", text)
 

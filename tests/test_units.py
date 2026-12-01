@@ -43,3 +43,13 @@ def test_cost_calculation():
     u = apply_cost(Usage("mistral-small-latest", prompt_tokens=1_000_000, completion_tokens=1_000_000))
     assert u.cost_usd == pytest.approx(0.75)
     assert apply_cost(Usage("modelo-local", 1000, 1000)).cost_usd == 0
+
+
+def test_comprobacion_de_hechos_de_la_evaluacion():
+    from evals.run_answer_eval import contains
+
+    texto = "Sección mínima de **6 mm²** y un **interruptor automático de 25 A**; aislamiento 0,5 MΩ."
+    assert contains(texto, "6 mm") and contains(texto, "25 a|25 amperios")
+    assert contains(texto, "0.5") and contains(texto, "mω")
+    assert contains("PIA de 25A con cable de 6mm2", "25 a") and contains("cable de 6mm2", "6 mm")
+    assert not contains("250 A y 16 mm²", "25 a") and not contains("16 mm²", "6 mm")
