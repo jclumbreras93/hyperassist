@@ -200,6 +200,7 @@ app/
 ├── main.py            # API FastAPI
 ├── config.py          # configuración por entorno
 ├── security.py        # API keys y roles
+├── db.py              # SQLAlchemy: catálogo de precios y presupuestos
 ├── observability.py   # logs JSON y métricas
 ├── agent/             # agente: bucle, herramientas, reglas ITC-BT-25, cálculo de presupuesto
 ├── llm/               # proveedores (Mistral/OpenAI/Ollama/fake), precios
