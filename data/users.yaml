@@ -1,0 +1,17 @@
+# Usuarios de DEMOSTRACIÓN. Estas claves son públicas a propósito: no las uses fuera de local.
+# En producción la identidad vendría de un proveedor OIDC (Entra ID, Keycloak...).
+roles: [tecnico, jefe_obra, administracion, direccion]
+
+users:
+  - name: Lucía (técnica de campo)
+    role: tecnico
+    api_key: demo-tecnico
+  - name: Andrés (jefe de obra)
+    role: jefe_obra
+    api_key: demo-jefe-obra
+  - name: Marta (administración)
+    role: administracion
+    api_key: demo-administracion
+  - name: Javier (dirección)
+    role: direccion
+    api_key: demo-direccion

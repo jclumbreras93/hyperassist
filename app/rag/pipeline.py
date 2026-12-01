@@ -1,0 +1,119 @@
+"""Pipeline de pregunta-respuesta: recuperar -> construir prompt -> LLM -> validar -> citar."""
+
+import json
+import logging
+import re
+import time
+import uuid
+from html import escape
+from pathlib import Path
+
+import yaml
+from pydantic import ValidationError
+
+from app.llm.base import LLMProvider, Usage
+from app.rag.store import RetrievedChunk, VectorStore
+from app.schemas import AskResponse, Citation, LLMAnswer, Meta, User
+
+log = logging.getLogger(__name__)
+
+CITATION_RE = re.compile(r"\[(S\d+)\]")
+NO_CONTEXT_ANSWER = (
+    "No he encontrado documentación accesible para tu rol que responda a esta pregunta. "
+    "Si crees que debería existir, consulta con tu responsable."
+)
+
+
+def load_prompt(prompts_dir: Path, version: str) -> dict:
+    return yaml.safe_load((prompts_dir / f"{version}.yaml").read_text(encoding="utf-8"))
+
+
+def format_sources(chunks: list[RetrievedChunk]) -> str:
+    return "\n".join(
+        f'<source id="S{i}" title="{escape(c.title)}" section="{escape(c.section)}">\n{c.text}\n</source>'
+        for i, c in enumerate(chunks, start=1)
+    )
+
+
+def parse_llm_json(raw: str) -> LLMAnswer:
+    """Valida la salida del modelo; tolera bloques ```json alrededor."""
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip())
+    return LLMAnswer.model_validate(json.loads(cleaned))
+
+
+class RAGPipeline:
+    def __init__(self, llm: LLMProvider, store: VectorStore, prompt: dict, top_k: int, prefetch_k: int):
+        self.llm = llm
+        self.store = store
+        self.prompt = prompt
+        self.top_k = top_k
+        self.prefetch_k = prefetch_k
+
+    async def retrieve(self, question: str, role: str, top_k: int | None = None) -> tuple[list[RetrievedChunk], Usage]:
+        emb = await self.llm.embed([question])
+        chunks = await self.store.hybrid_search(
+            emb.vectors[0], question, role, top_k or self.top_k, self.prefetch_k
+        )
+        return chunks, emb.usage
+
+    async def _generate(self, messages: list[dict]) -> tuple[LLMAnswer, Usage]:
+        """Llama al LLM en modo JSON. Si la salida no valida, reintenta una vez explicando el error."""
+        total = Usage(model=getattr(self.llm, "chat_model", "unknown"))
+        for attempt in (1, 2):
+            result = await self.llm.chat(messages, json_mode=True)
+            total.prompt_tokens += result.usage.prompt_tokens
+            total.completion_tokens += result.usage.completion_tokens
+            total.cost_usd += result.usage.cost_usd
+            try:
+                return parse_llm_json(result.content), total
+            except (json.JSONDecodeError, ValidationError) as exc:
+                log.warning("Salida no válida del LLM (intento %d): %s", attempt, exc)
+                messages = messages + [
+                    {"role": "assistant", "content": result.content},
+                    {"role": "user", "content": f"Tu respuesta no es JSON válido según el formato pedido ({exc}). "
+                                                "Devuelve solo el objeto JSON."},
+                ]
+        return LLMAnswer(answer=result.content.strip(), confidence="baja"), total
+
+    async def ask(self, question: str, user: User, top_k: int | None = None) -> AskResponse:
+        request_id = uuid.uuid4().hex[:12]
+        t0 = time.perf_counter()
+        chunks, emb_usage = await self.retrieve(question, user.role, top_k)
+        t1 = time.perf_counter()
+
+        if not chunks:  # sin contexto no se llama al LLM: ni coste ni riesgo de alucinación
+            answer, usage = LLMAnswer(answer=NO_CONTEXT_ANSWER, confidence="baja"), Usage(model="none")
+        else:
+            user_msg = (
+                self.prompt["user"]
+                .replace("{sources}", format_sources(chunks))
+                .replace("{role}", user.role)
+                .replace("{question}", question)
+            )
+            messages = [{"role": "system", "content": self.prompt["system"]}, {"role": "user", "content": user_msg}]
+            answer, usage = await self._generate(messages)
+        t2 = time.perf_counter()
+
+        # Solo se aceptan citas a fuentes que realmente se pasaron al modelo.
+        valid = {f"S{i}": c for i, c in enumerate(chunks, start=1)}
+        cited = [s for s in dict.fromkeys(answer.cited_sources + CITATION_RE.findall(answer.answer)) if s in valid]
+        citations = [
+            Citation(
+                id=s, doc_id=valid[s].doc_id, title=valid[s].title, section=valid[s].section,
+                source=valid[s].source, snippet=valid[s].text[:280],
+            )
+            for s in cited
+        ]
+        meta = Meta(
+            request_id=request_id,
+            model=usage.model,
+            prompt_version=self.prompt["version"],
+            latency_ms=round((t2 - t0) * 1000),
+            retrieval_ms=round((t1 - t0) * 1000),
+            llm_ms=round((t2 - t1) * 1000),
+            prompt_tokens=usage.prompt_tokens + emb_usage.prompt_tokens,
+            completion_tokens=usage.completion_tokens,
+            cost_usd=round(usage.cost_usd + emb_usage.cost_usd, 8),
+            chunks_retrieved=len(chunks),
+        )
+        return AskResponse(answer=answer.answer, confidence=answer.confidence, citations=citations, meta=meta)

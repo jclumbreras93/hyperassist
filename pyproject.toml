@@ -1,0 +1,37 @@
+[project]
+name = "hyperassist"
+version = "0.1.0"
+description = "Plataforma de IA corporativa (RAG, agentes y automatización documental) para una empresa de instalaciones eléctricas"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "httpx>=0.27",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "qdrant-client>=1.12",
+    "pypdf>=4.2",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.2", "ruff>=0.5"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]  # Depends() en argumentos por defecto es el patrón estándar de FastAPI
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

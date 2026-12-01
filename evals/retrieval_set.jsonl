@@ -1,0 +1,18 @@
+{"question": "¿Qué sección de cable y qué automático lleva el circuito de cocina y horno?", "role": "tecnico", "expected_doc": "normativa/itc-bt-25-viviendas"}
+{"question": "¿Cuándo una vivienda tiene electrificación elevada?", "role": "tecnico", "expected_doc": "normativa/itc-bt-25-viviendas"}
+{"question": "¿Cuántos diferenciales necesito si tengo ocho circuitos?", "role": "jefe_obra", "expected_doc": "normativa/itc-bt-25-viviendas"}
+{"question": "¿Cuántas tomas como máximo puede tener el circuito C2?", "role": "tecnico", "expected_doc": "normativa/itc-bt-25-viviendas"}
+{"question": "¿Puedo poner un enchufe en el volumen 2 del baño?", "role": "tecnico", "expected_doc": "normativa/itc-bt-27-banos"}
+{"question": "¿Qué grado IP necesita una luminaria dentro de la ducha?", "role": "tecnico", "expected_doc": "normativa/itc-bt-27-banos"}
+{"question": "¿Qué valor mínimo de resistencia de aislamiento debo medir con el megóhmetro?", "role": "tecnico", "expected_doc": "normativa/verificaciones-y-medidas"}
+{"question": "¿Cuál es la resistencia de tierra máxima en un edificio sin pararrayos?", "role": "jefe_obra", "expected_doc": "normativa/verificaciones-y-medidas"}
+{"question": "¿Cuáles son las cinco reglas de oro?", "role": "tecnico", "expected_doc": "procedimientos/seguridad-trabajos-sin-tension"}
+{"question": "¿Quién puede retirar el candado de bloqueo al terminar?", "role": "tecnico", "expected_doc": "procedimientos/seguridad-trabajos-sin-tension"}
+{"question": "¿Qué tengo que hacer antes de entregar la obra al cliente?", "role": "tecnico", "expected_doc": "procedimientos/cierre-de-obra"}
+{"question": "¿En cuántos días tiene que revisar el expediente el jefe de obra?", "role": "jefe_obra", "expected_doc": "procedimientos/cierre-de-obra"}
+{"question": "¿A cuánto cobramos el punto de luz conmutado?", "role": "jefe_obra", "expected_doc": "administracion/tarifa-precios-2026"}
+{"question": "¿Qué descuento puede aplicar un jefe de obra sin aprobación?", "role": "jefe_obra", "expected_doc": "administracion/tarifa-precios-2026"}
+{"question": "¿Cómo pagan los particulares las obras?", "role": "administracion", "expected_doc": "administracion/condiciones-contratacion"}
+{"question": "¿Qué pasa si la factura del proveedor no coincide con el albarán?", "role": "administracion", "expected_doc": "administracion/condiciones-contratacion"}
+{"question": "¿Cuánto es la media dieta?", "role": "tecnico", "expected_doc": "general/politica-vehiculos-y-dietas"}
+{"question": "¿Puedo llevarme la furgoneta a casa?", "role": "tecnico", "expected_doc": "general/politica-vehiculos-y-dietas"}
