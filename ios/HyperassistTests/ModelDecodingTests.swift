@@ -56,7 +56,13 @@ struct ModelDecodingTests {
 
     @Test func mensajeDeError409() throws {
         let error = APIClient.mapError(status: 409, data: try fixture("error_409"))
-        #expect(error == .duplicate("Este fichero ya se había procesado."))
+        #expect(error == .duplicate("Este fichero ya se había procesado.", documentId: 3))
+    }
+
+    @Test func listadoDeDocumentos() throws {
+        let documents = try decoder.decode([DocumentSummary].self, from: fixture("documents"))
+        #expect(documents.count == 2)
+        #expect(documents.contains { $0.estado == "pendiente_pago" && $0.title.hasPrefix("Factura") })
     }
 
     @Test func formatoEuros() {

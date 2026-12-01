@@ -190,6 +190,25 @@ struct DocumentResult: Codable, Sendable, Hashable {
     let meta: DocumentMeta
 }
 
+/// Fila del listado GET /documentos (sin los datos extraídos completos).
+struct DocumentSummary: Codable, Sendable, Hashable, Identifiable {
+    let id: Int
+    let creado: String
+    let usuario: String
+    let fichero: String
+    let tipo: String
+    let proveedorCif: String?
+    let numero: String?
+    let pedido: String?
+    let total: Double?
+    let estado: String
+    let vencimiento: String?
+
+    var title: String {
+        "\(tipo == "factura" ? "Factura" : tipo == "albaran" ? "Albarán" : "Documento") \(numero ?? "sin número")"
+    }
+}
+
 // MARK: - Tareas (/tareas)
 
 struct ReviewTask: Codable, Sendable, Hashable, Identifiable {

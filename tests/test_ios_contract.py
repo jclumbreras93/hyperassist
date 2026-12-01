@@ -88,13 +88,16 @@ def test_modelos_swift_casan_con_la_api(client):
     budget = client.post("/agent/presupuesto", json={"descripcion": "Piso de 90 m² con 2 baños y aire acondicionado"},
                          headers=headers("jefe_obra")).json()
     assert errors_for(budget, "BudgetResponse") == []
+    documents = client.get("/documentos", headers=headers("direccion")).json()
+    assert errors_for(documents, "[DocumentSummary]") == []
     tasks = client.get("/tareas?estado=resuelta", headers=headers("direccion")).json()
     assert errors_for(tasks, "[ReviewTask]") == []
 
 
 def test_fixtures_de_la_app_vigentes():
     cases = [("me", "UserProfile"), ("ask", "AskResponse"), ("budget", "BudgetResponse"),
-             ("document", "DocumentResult"), ("tasks", "[ReviewTask]"), ("resolve", "ResolveTaskResponse")]
+             ("document", "DocumentResult"), ("tasks", "[ReviewTask]"), ("resolve", "ResolveTaskResponse"),
+             ("documents", "[DocumentSummary]")]
     for name, swift_type in cases:
         data = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
         assert errors_for(data, swift_type) == [], name

@@ -8,9 +8,20 @@ final class DocumentsViewModel {
     /// Texto reconocido en el iPhone, pendiente de que el usuario lo revise y lo envíe.
     var recognizedText: String?
     private(set) var results: [DocumentResult] = []
+    private(set) var recent: [DocumentSummary] = []
+    var info: String?
     private(set) var isWorking = false
     private(set) var status: String?
     var errorMessage: String?
+
+    func loadRecent(using client: APIClient?) async {
+        guard let client else { return }
+        do {
+            recent = Array(try await client.documents().prefix(30))
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
 
     func recognize(_ images: [CGImage]) async {
         isWorking = true
@@ -56,9 +67,16 @@ final class DocumentsViewModel {
         do {
             let result = try await client.upload(file)
             results.insert(result, at: 0)
+        } catch APIError.duplicate(let message, let documentId) {
+            // No es un fallo: el sistema ha evitado registrar (y pagar) dos veces el mismo documento.
+            let existing = recent.first { $0.id == documentId }
+            info = [message, existing.map { "\($0.title): \($0.estado.replacingOccurrences(of: "_", with: " "))" }]
+                .compactMap { $0 }
+                .joined(separator: "\n")
         } catch {
             errorMessage = error.localizedDescription
         }
+        await loadRecent(using: client)
     }
 }
 
@@ -97,7 +115,17 @@ struct DocumentsView: View {
                 ForEach(model.results, id: \.documentoId) { result in
                     DocumentResultSection(result: result)
                 }
+
+                if !model.recent.isEmpty {
+                    Section("Recientes en el sistema") {
+                        ForEach(model.recent) { document in
+                            DocumentSummaryRow(document: document)
+                        }
+                    }
+                }
             }
+            .task { await model.loadRecent(using: session.client) }
+            .refreshable { await model.loadRecent(using: session.client) }
             .navigationTitle("Documentos")
             .fullScreenCover(isPresented: $showScanner) {
                 DocumentScanner(onFinish: handleScan, onCancel: { showScanner = false })
@@ -110,7 +138,16 @@ struct DocumentsView: View {
                 OCRReviewSheet(text: $model.recognizedText) { send() }
             }
             .errorAlert($model.errorMessage)
+            .alert("Documento ya registrado", isPresented: infoBinding) {
+                Button("Aceptar", role: .cancel) {}
+            } message: {
+                Text(model.info ?? "")
+            }
         }
+    }
+
+    private var infoBinding: Binding<Bool> {
+        Binding(get: { model.info != nil }, set: { if !$0 { model.info = nil } })
     }
 
     private var reviewBinding: Binding<Bool> {
@@ -197,5 +234,29 @@ private struct DocumentResultSection: View {
                 Text("Lectura: \(method) · coste IA \(Formatters.usd(cost))")
             }
         }
+    }
+}
+
+private struct DocumentSummaryRow: View {
+    let document: DocumentSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(document.title).font(.callout.weight(.semibold))
+                Spacer()
+                StatusBadge(status: document.estado)
+            }
+            HStack {
+                Text("Nº \(document.id) · \(document.pedido ?? "sin pedido")")
+                Spacer()
+                if let total = document.total {
+                    Text(Formatters.euros(total)).monospacedDigit()
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

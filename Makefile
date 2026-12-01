@@ -1,5 +1,5 @@
 
-.PHONY: install dev dev-lan test lint eval eval-answers up down demo infra observability local
+.PHONY: install dev dev-lan test lint eval eval-answers up down demo infra observability local reset-demo
 
 install:
 	pip install -e ".[dev]"
@@ -42,3 +42,7 @@ local:  ## Modelo local con Ollama (datos sin salir de la máquina)
 	docker compose --profile local up -d ollama
 	docker compose exec ollama ollama pull qwen3:8b
 	docker compose exec ollama ollama pull nomic-embed-text
+
+reset-demo:  ## Borra documentos, tareas, presupuestos y métricas locales (SQLite) para repetir la demo
+	rm -f hyperassist.db
+	@echo "Datos de demo borrados. Reinicia la API (make dev / make dev-lan)."

@@ -1,0 +1,56 @@
+[
+  {
+    "id": 2,
+    "creado": "2026-12-01T22:37:20.098850",
+    "usuario": "Marta (administración)",
+    "fichero": "02_factura_F-2026-1184_conforme.pdf",
+    "tipo": "factura",
+    "proveedor_cif": "B10293843",
+    "numero": "F-2026-1184",
+    "pedido": "PED-2026-031",
+    "total": 874.59,
+    "estado": "pendiente_pago",
+    "vencimiento": "2027-01-24",
+    "resultado": {
+      "errores_validacion": [],
+      "discrepancias": [],
+      "meta": {
+        "metodo_lectura": "pdf_texto",
+        "caracteres": 970,
+        "model": "fake-chat",
+        "prompt_version": "extraccion_documentos_v1",
+        "prompt_tokens": 182,
+        "completion_tokens": 150,
+        "cost_usd": 0.0,
+        "latency_ms": 5
+      }
+    }
+  },
+  {
+    "id": 1,
+    "creado": "2026-12-01T22:37:20.087912",
+    "usuario": "Marta (administración)",
+    "fichero": "01_albaran_ALB-7781_conforme.pdf",
+    "tipo": "albaran",
+    "proveedor_cif": "B10293843",
+    "numero": "ALB-7781",
+    "pedido": "PED-2026-031",
+    "total": null,
+    "estado": "registrado",
+    "vencimiento": null,
+    "resultado": {
+      "errores_validacion": [],
+      "discrepancias": [],
+      "meta": {
+        "metodo_lectura": "pdf_texto",
+        "caracteres": 716,
+        "model": "fake-chat",
+        "prompt_version": "extraccion_documentos_v1",
+        "prompt_tokens": 122,
+        "completion_tokens": 150,
+        "cost_usd": 0.0,
+        "latency_ms": 11
+      }
+    }
+  }
+]

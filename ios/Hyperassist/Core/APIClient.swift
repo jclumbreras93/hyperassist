@@ -5,7 +5,7 @@ enum APIError: LocalizedError, Equatable, Sendable {
     case invalidURL
     case unauthorized
     case forbidden
-    case duplicate(String)
+    case duplicate(String, documentId: Int?)
     case validation(String)
     case providerUnavailable
     case server(status: Int, message: String)
@@ -17,7 +17,7 @@ enum APIError: LocalizedError, Equatable, Sendable {
         case .invalidURL: "La dirección del servidor no es válida."
         case .unauthorized: "API key no válida. Revísala en Ajustes."
         case .forbidden: "Tu rol no tiene acceso a esta función."
-        case .duplicate(let msg): msg
+        case .duplicate(let msg, let id): id.map { "\(msg) (documento nº \($0))" } ?? msg
         case .validation(let msg): msg
         case .providerUnavailable: "El proveedor de IA no está disponible. Inténtalo de nuevo en unos segundos."
         case .server(let status, let message): "Error del servidor (\(status)): \(message)"
@@ -72,6 +72,10 @@ actor APIClient {
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = Self.multipartBody(file: file, field: "fichero", boundary: boundary)
         return try await perform(request)
+    }
+
+    func documents() async throws -> [DocumentSummary] {
+        try await send(path: "documentos", method: "GET")
     }
 
     func tasks(open: Bool = true) async throws -> [ReviewTask] {
@@ -131,7 +135,8 @@ actor APIClient {
         switch status {
         case 401: return .unauthorized
         case 403: return .forbidden
-        case 409: return .duplicate(message ?? "Conflicto: el elemento ya existe o ya está resuelto.")
+        case 409: return .duplicate(message ?? "Conflicto: el elemento ya existe o ya está resuelto.",
+                                    documentId: detailDocumentId(from: data))
         case 422: return .validation(message ?? "Datos no válidos.")
         case 502: return .providerUnavailable
         default: return .server(status: status, message: message ?? "sin detalle")
@@ -147,6 +152,13 @@ actor APIClient {
         case let list as [[String: Any]]: return list.compactMap { $0["msg"] as? String }.joined(separator: ". ")
         default: return nil
         }
+    }
+
+    /// En los duplicados el backend devuelve {"detail": {"detail": "...", "documento_id": 3}}.
+    static func detailDocumentId(from data: Data) -> Int? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let detail = json["detail"] as? [String: Any] else { return nil }
+        return detail["documento_id"] as? Int
     }
 
     static func multipartBody(file: UploadFile, field: String, boundary: String) -> Data {
