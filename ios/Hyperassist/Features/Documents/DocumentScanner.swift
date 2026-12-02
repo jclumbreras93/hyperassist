@@ -45,3 +45,30 @@ extension DocumentScanner.Coordinator: @preconcurrency VNDocumentCameraViewContr
         onCancel()
     }
 }
+
+/// Junta las páginas escaneadas en un PDF ligero para guardarlo junto al documento y poder abrirlo después.
+/// Cada página se reduce a 1600 px por el lado mayor y se comprime en JPEG: unos cientos de KB por página.
+enum ScanPDF {
+    static func make(from pages: [CGImage], maxSide: CGFloat = 1600, quality: CGFloat = 0.6) -> Data? {
+        guard !pages.isEmpty else { return nil }
+        let pageWidth: CGFloat = 595  // A4 en puntos; la imagen conserva su resolución dentro del PDF
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let data = UIGraphicsPDFRenderer(bounds: .zero).pdfData { context in
+            for page in pages {
+                let width = CGFloat(page.width), height = CGFloat(page.height)
+                let scale = min(1, maxSide / max(width, height))
+                let pixels = CGSize(width: (width * scale).rounded(), height: (height * scale).rounded())
+                let resized = UIGraphicsImageRenderer(size: pixels, format: format).image { _ in
+                    UIImage(cgImage: page).draw(in: CGRect(origin: .zero, size: pixels))
+                }
+                guard let jpeg = resized.jpegData(compressionQuality: quality),
+                      let compressed = UIImage(data: jpeg) else { continue }
+                let bounds = CGRect(x: 0, y: 0, width: pageWidth, height: pageWidth * pixels.height / pixels.width)
+                context.beginPage(withBounds: bounds, pageInfo: [:])
+                compressed.draw(in: bounds)
+            }
+        }
+        return data.isEmpty ? nil : data
+    }
+}

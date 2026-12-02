@@ -92,12 +92,19 @@ def test_modelos_swift_casan_con_la_api(client):
     assert errors_for(documents, "[DocumentSummary]") == []
     tasks = client.get("/tareas?estado=resuelta", headers=headers("direccion")).json()
     assert errors_for(tasks, "[ReviewTask]") == []
+    pdf = (ROOT / "data/samples/01_albaran_ALB-7781_conforme.pdf").read_bytes()
+    subida = client.post("/documentos", headers=headers("direccion"), files={
+        "fichero": ("contrato.txt", "Albarán de prueba del contrato con la app".encode(), "text/plain"),
+        "original": ("contrato.pdf", pdf, "application/pdf")})
+    assert subida.status_code == 201, subida.text
+    borrado = client.delete(f"/documentos/{subida.json()['documento_id']}", headers=headers("direccion")).json()
+    assert errors_for(borrado, "DeleteDocumentResponse") == []
 
 
 def test_fixtures_de_la_app_vigentes():
     cases = [("me", "UserProfile"), ("ask", "AskResponse"), ("budget", "BudgetResponse"),
              ("document", "DocumentResult"), ("tasks", "[ReviewTask]"), ("resolve", "ResolveTaskResponse"),
-             ("documents", "[DocumentSummary]")]
+             ("documents", "[DocumentSummary]"), ("delete", "DeleteDocumentResponse")]
     for name, swift_type in cases:
         data = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
         assert errors_for(data, swift_type) == [], name

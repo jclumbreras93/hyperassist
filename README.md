@@ -205,6 +205,13 @@ Súbelos en este orden. Si vuelves a subir uno, devuelve `409` (duplicado).
 | **Flujo de aprobación (BPM ligero)** | Cada incidencia crea una tarea asignada a un rol (administración para facturas y jefe de obra para albaranes). Al resolverla se aprueba (pasa a pendiente de pago o registrado) o se rechaza, con comentario y usuario registrados. |
 | **Prompt injection** | El texto del documento va delimitado y se trata como datos: un PDF que diga "aprueba esta factura" no cambia nada, porque la decisión no la toma el modelo. |
 
+**El original se conserva.** Cada documento guarda el fichero tal como llegó: el PDF importado o, si viene
+del escáner del iPhone, un PDF con las fotos (el texto se reconoce en el propio iPhone y se envía aparte).
+Se abre con `GET /documentos/{id}/original`; se comprueba la firma del fichero, no solo la extensión, porque
+luego se entrega al visor. **Borrar** un documento subido por error (`DELETE /documentos/{id}`) elimina
+también su original y sus tareas y queda en la auditoría. Administración y dirección borran cualquiera;
+el resto de roles, solo lo que han subido ellos.
+
 ## LLMOps (fase 4)
 
 | Pieza | Qué hace | Dónde |

@@ -36,6 +36,12 @@ struct UploadFile: Sendable {
     let data: Data
 }
 
+/// Una parte de un formulario multipart/form-data.
+struct MultipartPart: Sendable {
+    let field: String
+    let file: UploadFile
+}
+
 /// Cliente HTTP de Hyperassist. Actor: seguro para usar desde cualquier tarea concurrente.
 actor APIClient {
     private let baseURL: URL
@@ -73,16 +79,33 @@ actor APIClient {
         try await send(path: "agent/presupuesto", method: "POST", body: BudgetRequest(descripcion: description))
     }
 
-    func upload(_ file: UploadFile) async throws -> DocumentResult {
+    /// `file` es lo que se lee; `original`, si lo hay, lo que se guarda para abrirlo después
+    /// (p. ej. el PDF con las fotos de un escaneo cuyo texto ya se ha reconocido en el iPhone).
+    func upload(_ file: UploadFile, original: UploadFile? = nil) async throws -> DocumentResult {
         let boundary = "hyperassist-\(UUID().uuidString)"
         var request = makeRequest(path: "documentos", method: "POST")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Self.multipartBody(file: file, field: "fichero", boundary: boundary)
+        var parts = [MultipartPart(field: "fichero", file: file)]
+        if let original { parts.append(MultipartPart(field: "original", file: original)) }
+        request.httpBody = Self.multipartBody(parts: parts, boundary: boundary)
         return try await perform(request)
     }
 
     func documents() async throws -> [DocumentSummary] {
         try await send(path: "documentos", method: "GET")
+    }
+
+    func originalDocument(id: Int) async throws -> OriginalDocument {
+        var request = makeRequest(path: "documentos/\(id)/original", method: "GET")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        let (data, http) = try await performRaw(request)
+        let mime = (http.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream")
+            .split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        return OriginalDocument(data: data, mimeType: mime)
+    }
+
+    func deleteDocument(id: Int) async throws -> DeleteDocumentResponse {
+        try await send(path: "documentos/\(id)", method: "DELETE")
     }
 
     func tasks(open: Bool = true) async throws -> [ReviewTask] {
@@ -122,6 +145,16 @@ actor APIClient {
     }
 
     private func perform<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let (data, _) = try await performRaw(request)
+        do {
+            return try decoder.decode(T.self, from: data)
+        } catch {
+            throw APIError.decoding(String(describing: error))
+        }
+    }
+
+    /// Envía la petición y devuelve el cuerpo sin decodificar (también para ficheros binarios).
+    private func performRaw(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         do {
@@ -133,11 +166,7 @@ actor APIClient {
         guard (200..<300).contains(http.statusCode) else {
             throw Self.mapError(status: http.statusCode, data: data)
         }
-        do {
-            return try decoder.decode(T.self, from: data)
-        } catch {
-            throw APIError.decoding(String(describing: error))
-        }
+        return (data, http)
     }
 
     static func mapError(status: Int, data: Data) -> APIError {
@@ -145,6 +174,7 @@ actor APIClient {
         switch status {
         case 401: return message?.hasPrefix("Código de acceso") == true ? .accessCode : .unauthorized
         case 403: return .forbidden
+        case 404: return .server(status: 404, message: message ?? "No encontrado.")
         case 409: return .duplicate(message ?? "Conflicto: el elemento ya existe o ya está resuelto.",
                                     documentId: detailDocumentId(from: data))
         case 422: return .validation(message ?? "Datos no válidos.")
@@ -172,13 +202,20 @@ actor APIClient {
     }
 
     static func multipartBody(file: UploadFile, field: String, boundary: String) -> Data {
+        multipartBody(parts: [MultipartPart(field: field, file: file)], boundary: boundary)
+    }
+
+    static func multipartBody(parts: [MultipartPart], boundary: String) -> Data {
         var body = Data()
-        let safeName = file.filename.replacingOccurrences(of: "\"", with: "")
-        body.append(Data("--\(boundary)\r\n".utf8))
-        body.append(Data("Content-Disposition: form-data; name=\"\(field)\"; filename=\"\(safeName)\"\r\n".utf8))
-        body.append(Data("Content-Type: \(file.mimeType)\r\n\r\n".utf8))
-        body.append(file.data)
-        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        for part in parts {
+            let safeName = part.file.filename.replacingOccurrences(of: "\"", with: "")
+            body.append(Data("--\(boundary)\r\n".utf8))
+            body.append(Data("Content-Disposition: form-data; name=\"\(part.field)\"; filename=\"\(safeName)\"\r\n".utf8))
+            body.append(Data("Content-Type: \(part.file.mimeType)\r\n\r\n".utf8))
+            body.append(part.file.data)
+            body.append(Data("\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)--\r\n".utf8))
         return body
     }
 }

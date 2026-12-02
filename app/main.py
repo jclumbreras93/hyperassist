@@ -4,7 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from app import db
 from app.agent.loop import BudgetAgent, BudgetResponse
@@ -12,7 +12,17 @@ from app.agent.tools import ToolContext
 from app.config import get_settings
 from app.documents.extraction import DocumentoIlegible, Extractor
 from app.documents.schemas import ResultadoDocumento
-from app.documents.service import DocumentoDuplicado, TareaNoValida, listar, procesar_documento, resolver_tarea
+from app.documents.service import (
+    DocumentoDuplicado,
+    OriginalNoValido,
+    TareaNoValida,
+    eliminar_documento,
+    ids_con_original,
+    leer_original,
+    listar,
+    procesar_documento,
+    resolver_tarea,
+)
 from app.guard import (
     BLOQUEADOS_EN_DEMO,
     CABECERA_CODIGO,
@@ -262,17 +272,23 @@ TASK_ROLES = ("jefe_obra", "administracion", "direccion")
 
 @app.post("/documentos", response_model=ResultadoDocumento, status_code=201)
 async def upload_document(
-    request: Request, fichero: UploadFile = File(...), user: User = Depends(require_role(*DOC_ROLES))
+    request: Request, fichero: UploadFile = File(...), original: UploadFile | None = File(None),
+    user: User = Depends(require_role(*DOC_ROLES)),
 ) -> ResultadoDocumento:
-    """Sube una factura o un albarán de proveedor (PDF o .txt): extracción, validación y conciliación."""
+    """Sube una factura o un albarán de proveedor (PDF o .txt): extracción, validación y conciliación.
+
+    `original` (opcional): el fichero que se conserva para consultarlo después cuando no es el que se lee,
+    p. ej. el PDF con las fotos de un escaneo cuyo texto ya se reconoció en el iPhone.
+    """
     state = request.app.state
-    limite = get_settings().max_upload_mb * 1024 * 1024
-    content = await fichero.read(limite + 1)
-    if len(content) > limite:
-        raise HTTPException(413, f"El fichero supera {get_settings().max_upload_mb} MB.")
+    content = await _leer_limitado(fichero)
+    orig = (await _leer_limitado(original), original.filename or "original.pdf") if original else None
     try:
         result = await procesar_documento(state.engine, state.llm, state.extractor, content,
-                                          fichero.filename or "documento", user, get_settings().ocr_enabled)
+                                          fichero.filename or "documento", user, get_settings().ocr_enabled,
+                                          original=orig)
+    except OriginalNoValido as exc:
+        raise HTTPException(422, str(exc)) from exc
     except DocumentoDuplicado as exc:
         raise HTTPException(409, {"detail": str(exc), "documento_id": exc.documento_id}) from exc
     except DocumentoIlegible as exc:
@@ -289,13 +305,24 @@ async def upload_document(
     return result
 
 
+async def _leer_limitado(fichero: UploadFile) -> bytes:
+    limite = get_settings().max_upload_mb * 1024 * 1024
+    content = await fichero.read(limite + 1)
+    if len(content) > limite:
+        raise HTTPException(413, f"El fichero supera {get_settings().max_upload_mb} MB.")
+    return content
+
+
 @app.get("/documentos")
 async def list_documents(
     request: Request, estado: str | None = None, tipo: str | None = None,
     _: User = Depends(require_role(*DOC_ROLES)),
 ) -> list[dict]:
-    rows = listar(request.app.state.engine, db.documentos, estado=estado, tipo=tipo)
-    return [{k: v for k, v in r.items() if k not in ("datos", "sha256")} for r in rows]
+    engine = request.app.state.engine
+    rows = listar(engine, db.documentos, estado=estado, tipo=tipo)
+    con_original = ids_con_original(engine)
+    return [{**{k: v for k, v in r.items() if k not in ("datos", "sha256")}, "tiene_original": r["id"] in con_original}
+            for r in rows]
 
 
 @app.get("/documentos/{documento_id}")
@@ -304,6 +331,48 @@ async def get_document(documento_id: int, request: Request, _: User = Depends(re
     if not rows:
         raise HTTPException(404, "Documento no encontrado")
     return rows[0]
+
+
+@app.get("/documentos/{documento_id}/original")
+async def get_document_original(
+    documento_id: int, request: Request, user: User = Depends(require_role(*DOC_ROLES))
+) -> Response:
+    """El fichero tal como se subió (PDF, imagen o texto), para abrirlo en el visor del dispositivo."""
+    original = leer_original(request.app.state.engine, documento_id)
+    if original is None:
+        raise HTTPException(404, "Este documento no tiene el original guardado.")
+    audit(request.app.state.engine, usuario=user.name, rol=user.role, accion="ver_original",
+          proveedor="ninguno", modelo=None, ubicacion="servidor", referencia=str(documento_id), resultado="ok")
+    nombre = "".join(c for c in original["fichero"] if c.isascii() and (c.isalnum() or c in "._-")) or "documento"
+    media = original["mime"] + ("; charset=utf-8" if original["mime"] == "text/plain" else "")
+    return Response(content=original["contenido"], media_type=media, headers={
+        "Content-Disposition": f'inline; filename="{nombre}"',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    })
+
+
+DELETE_ROLES = ("administracion", "direccion")
+
+
+@app.delete("/documentos/{documento_id}")
+async def delete_document(documento_id: int, request: Request, user: User = Depends(require_role(*DOC_ROLES))) -> dict:
+    """Borra un documento subido por error, con su original y sus tareas.
+
+    Administración y dirección pueden borrar cualquiera; el jefe de obra, solo los que ha subido él.
+    El borrado queda en la auditoría (quién, cuándo y qué documento).
+    """
+    engine = request.app.state.engine
+    rows = listar(engine, db.documentos, id=documento_id)
+    if not rows:
+        raise HTTPException(404, "Documento no encontrado")
+    if user.role not in DELETE_ROLES and rows[0]["usuario"] != user.name:
+        raise HTTPException(403, "Solo puedes borrar los documentos que has subido tú.")
+    borrado = eliminar_documento(engine, documento_id)
+    audit(engine, usuario=user.name, rol=user.role, accion="borrar_documento", proveedor="ninguno", modelo=None,
+          ubicacion="servidor", resultado="borrado",
+          referencia=f"{documento_id} {borrado['tipo']} {borrado['numero'] or 'sin número'}"[:60])
+    return {"borrado": documento_id, "tareas_borradas": borrado["tareas_borradas"]}
 
 
 @app.get("/pedidos")

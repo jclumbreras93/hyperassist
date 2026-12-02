@@ -189,6 +189,10 @@ struct DocumentResult: Codable, Sendable, Hashable {
     let avisos: [Incident]?
     let tareaId: Int?
     let meta: DocumentMeta
+
+    var title: String {
+        "\(tipo == "factura" ? "Factura" : tipo == "albaran" ? "Albarán" : "Documento") \(numero ?? "sin número")"
+    }
 }
 
 /// Fila del listado GET /documentos (sin los datos extraídos completos).
@@ -204,9 +208,32 @@ struct DocumentSummary: Codable, Sendable, Hashable, Identifiable {
     let total: Double?
     let estado: String
     let vencimiento: String?
+    /// Si el servidor guarda el fichero original (PDF o fotos del escaneo) para abrirlo de nuevo.
+    let tieneOriginal: Bool?
 
     var title: String {
         "\(tipo == "factura" ? "Factura" : tipo == "albaran" ? "Albarán" : "Documento") \(numero ?? "sin número")"
+    }
+}
+
+/// Respuesta de DELETE /documentos/{id}.
+struct DeleteDocumentResponse: Codable, Sendable, Hashable {
+    let borrado: Int
+    let tareasBorradas: Int
+}
+
+/// Fichero original descargado de GET /documentos/{id}/original.
+struct OriginalDocument: Sendable {
+    let data: Data
+    let mimeType: String
+
+    var fileExtension: String {
+        switch mimeType {
+        case "application/pdf": "pdf"
+        case "image/jpeg": "jpg"
+        case "image/png": "png"
+        default: "txt"
+        }
     }
 }
 

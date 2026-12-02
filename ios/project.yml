@@ -36,7 +36,7 @@ targets:
           - UIInterfaceOrientationPortrait
         NSMicrophoneUsageDescription: "Para dictar preguntas por voz en obra."
         NSSpeechRecognitionUsageDescription: "Para convertir tu voz en texto. Siempre que el dispositivo lo permite, se hace en el propio iPhone."
-        NSCameraUsageDescription: "Para escanear albaranes y facturas. El texto se lee en el iPhone; la imagen no se envía."
+        NSCameraUsageDescription: "Para escanear albaranes y facturas. El texto se lee en el iPhone y las fotos se guardan como PDF junto al documento."
         NSLocalNetworkUsageDescription: "Para conectar con el servidor de Hyperassist en tu red local."
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

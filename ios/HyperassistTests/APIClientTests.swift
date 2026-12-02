@@ -97,4 +97,42 @@ struct APIClientTests {
         #expect(text.contains(#"name="fichero"; filename="albaran.txt""#))
         #expect(text.contains("Content-Type: text/plain\r\n\r\nhola\r\n--B--"))
     }
+
+    @Test func multipartConTextoYOriginal() {
+        let body = APIClient.multipartBody(parts: [
+            MultipartPart(field: "fichero", file: UploadFile(filename: "escaneo.txt", mimeType: "text/plain",
+                                                             data: Data("texto".utf8))),
+            MultipartPart(field: "original", file: UploadFile(filename: "escaneo.pdf", mimeType: "application/pdf",
+                                                              data: Data("%PDF".utf8))),
+        ], boundary: "B")
+        let text = String(decoding: body, as: UTF8.self)
+        #expect(text.contains("texto\r\n--B\r\nContent-Disposition: form-data; name=\"original\""))
+        #expect(text.hasSuffix("%PDF\r\n--B--\r\n"))
+    }
+
+    @Test func borraDocumento() async throws {
+        StubURLProtocol.handler = { _ in (200, Data(#"{"borrado":3,"tareas_borradas":1}"#.utf8)) }
+        let response = try await makeClient().deleteDocument(id: 3)
+        #expect(response == DeleteDocumentResponse(borrado: 3, tareasBorradas: 1))
+        #expect(StubURLProtocol.lastRequest?.httpMethod == "DELETE")
+        #expect(StubURLProtocol.lastRequest?.url?.absoluteString == "http://localhost:8000/documentos/3")
+    }
+
+    @Test func descargaOriginal() async throws {
+        StubURLProtocol.handler = { _ in (200, Data("%PDF-1.4".utf8)) }
+        let original = try await makeClient().originalDocument(id: 2)
+        #expect(original.data == Data("%PDF-1.4".utf8))
+        #expect(StubURLProtocol.lastRequest?.url?.absoluteString == "http://localhost:8000/documentos/2/original")
+
+        StubURLProtocol.handler = { _ in (404, Data(#"{"detail":"Este documento no tiene el original guardado."}"#.utf8)) }
+        await #expect(throws: APIError.server(status: 404, message: "Este documento no tiene el original guardado.")) {
+            try await makeClient().originalDocument(id: 9)
+        }
+    }
+
+    @Test func extensionSegunTipo() {
+        #expect(OriginalDocument(data: Data(), mimeType: "application/pdf").fileExtension == "pdf")
+        #expect(OriginalDocument(data: Data(), mimeType: "image/jpeg").fileExtension == "jpg")
+        #expect(OriginalDocument(data: Data(), mimeType: "text/plain").fileExtension == "txt")
+    }
 }

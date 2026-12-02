@@ -24,7 +24,8 @@
         "cost_usd": 0.0,
         "latency_ms": 5
       }
-    }
+    },
+    "tiene_original": true
   },
   {
     "id": 1,
@@ -51,6 +52,7 @@
         "cost_usd": 0.0,
         "latency_ms": 11
       }
-    }
+    },
+    "tiene_original": false
   }
 ]

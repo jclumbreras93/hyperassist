@@ -15,7 +15,9 @@ from sqlalchemy import (
     JSON,
     Column,
     DateTime,
+    ForeignKey,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
     String,
@@ -103,6 +105,17 @@ documentos = Table(
     Column("vencimiento", String(10)),
     Column("datos", JSON, nullable=False),
     Column("resultado", JSON, nullable=False),
+)
+
+# El fichero original (PDF importado o PDF generado desde las fotos del escáner), aparte para que
+# los listados no carguen los bytes. Se sirve tal cual en GET /documentos/{id}/original.
+documentos_originales = Table(
+    "documentos_originales",
+    metadata,
+    Column("documento_id", Integer, ForeignKey("documentos.id", ondelete="CASCADE"), primary_key=True),
+    Column("fichero", String(255), nullable=False),
+    Column("mime", String(50), nullable=False),
+    Column("contenido", LargeBinary, nullable=False),
 )
 
 tareas = Table(

@@ -4,7 +4,7 @@ import hashlib
 import time
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import and_, insert, select, update
+from sqlalchemy import and_, delete, insert, select, update
 from sqlalchemy.engine import Engine
 
 from app import db
@@ -14,6 +14,62 @@ from app.documents.schemas import DocumentoExtraido, Incidencia, ResultadoDocume
 from app.documents.validation import validar
 from app.llm.base import LLMProvider
 from app.schemas import User
+
+# Formatos de original que se guardan y se vuelven a servir. Se comprueba la firma del fichero,
+# no solo la extensión, porque luego se entrega al navegador o al visor del iPhone.
+FIRMAS = {"application/pdf": (b"%PDF",), "image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG",),
+          "text/plain": ()}
+EXTENSIONES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+               ".txt": "text/plain"}
+
+
+class OriginalNoValido(ValueError):
+    pass
+
+
+def tipo_original(contenido: bytes, fichero: str) -> str:
+    """Devuelve el MIME del original o lanza OriginalNoValido si no es un formato admitido."""
+    ext = "." + fichero.rsplit(".", 1)[-1].lower() if "." in fichero else ""
+    mime = EXTENSIONES.get(ext)
+    if mime is None:
+        raise OriginalNoValido("Formato no admitido: usa PDF, JPG, PNG o TXT.")
+    firmas = FIRMAS[mime]
+    if firmas and not contenido.startswith(firmas):
+        raise OriginalNoValido("El contenido del fichero no corresponde a su extensión.")
+    if mime == "text/plain":
+        try:
+            contenido.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise OriginalNoValido("El fichero de texto no está en UTF-8.") from exc
+    return mime
+
+
+def leer_original(engine: Engine, documento_id: int) -> dict | None:
+    with engine.connect() as conn:
+        row = conn.execute(select(db.documentos_originales).where(
+            db.documentos_originales.c.documento_id == documento_id)).mappings().first()
+    return dict(row) if row else None
+
+
+def eliminar_documento(engine: Engine, documento_id: int) -> dict | None:
+    """Borra el documento, su original y sus tareas. Devuelve lo borrado (para la auditoría) o None si no existía.
+
+    Registrar un documento no modifica pedidos ni otros documentos, así que no hay nada más que deshacer.
+    """
+    with engine.begin() as conn:
+        doc = conn.execute(select(db.documentos.c.tipo, db.documentos.c.numero, db.documentos.c.fichero)
+                           .where(db.documentos.c.id == documento_id)).mappings().first()
+        if doc is None:
+            return None
+        tareas = conn.execute(delete(db.tareas).where(db.tareas.c.documento_id == documento_id)).rowcount
+        conn.execute(delete(db.documentos_originales).where(db.documentos_originales.c.documento_id == documento_id))
+        conn.execute(delete(db.documentos).where(db.documentos.c.id == documento_id))
+    return {**doc, "tareas_borradas": tareas}
+
+
+def ids_con_original(engine: Engine) -> set[int]:
+    with engine.connect() as conn:
+        return set(conn.execute(select(db.documentos_originales.c.documento_id)).scalars())
 
 
 class DocumentoDuplicado(ValueError):
@@ -55,9 +111,13 @@ def _condiciones_pago(conn, cif: str | None) -> int:
 
 async def procesar_documento(
     engine: Engine, llm: LLMProvider, extractor: Extractor, content: bytes, filename: str, user: User,
-    ocr_enabled: bool = False,
+    ocr_enabled: bool = False, original: tuple[bytes, str] | None = None,
 ) -> ResultadoDocumento:
+    """`original` = (bytes, nombre) del fichero a conservar cuando no es el mismo que se lee: p. ej. el PDF
+    de las fotos de un escaneo, cuyo texto ya se ha reconocido en el iPhone. Sin él se conserva `content`."""
     t0 = time.perf_counter()
+    orig_bytes, orig_nombre = original or (content, filename)
+    orig_mime = tipo_original(orig_bytes, orig_nombre)  # antes de gastar en la IA
     sha = hashlib.sha256(content).hexdigest()
     if dup := _duplicado(engine, sha, None):
         raise DocumentoDuplicado(*dup)
@@ -108,6 +168,8 @@ async def procesar_documento(
             proveedor_cif=doc.proveedor_cif, numero=doc.numero, pedido=doc.pedido, total=doc.total, estado=estado,
             vencimiento=vencimiento, datos=doc.model_dump(), resultado=resultado,
         )).inserted_primary_key[0]
+        conn.execute(insert(db.documentos_originales).values(
+            documento_id=doc_id, fichero=orig_nombre[:255], mime=orig_mime, contenido=orig_bytes))
         tarea_id = None
         if tarea:
             problemas = errores or discrepancias
