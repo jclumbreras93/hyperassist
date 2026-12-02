@@ -14,4 +14,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - run: curl -fsS --retry 5 --retry-delay 15 --max-time 90 "${{ vars.DEMO_URL }}/health"
+      - name: Despertar
+        run: curl -fsS --retry 5 --retry-delay 15 --max-time 90 "${{ vars.DEMO_URL }}/health"
+      - name: Comprobar que sigue siendo privada (sin código de acceso → 401)
+        run: |
+          for ruta in /me /docs /transparencia; do
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-API-Key: demo-direccion' "${{ vars.DEMO_URL }}$ruta")
+            echo "$ruta → $codigo"
+            test "$codigo" = 401
+          done
