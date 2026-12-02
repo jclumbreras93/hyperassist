@@ -14,7 +14,12 @@ final class Session {
     private static let serverKey = "hyperassist.serverURL"
     private static let keychainAccount = "apiKey"
     private static let accessCodeAccount = "accessCode"
+    /// En el simulador, la API local del Mac. En un iPhone real, la demo privada en Render.
+    #if targetEnvironment(simulator)
     static let defaultServer = "http://localhost:8000"
+    #else
+    static let defaultServer = "https://hyperassist.onrender.com"
+    #endif
 
     private(set) var state: State = .loggedOut
     private(set) var client: APIClient?

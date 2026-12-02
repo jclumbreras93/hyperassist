@@ -120,7 +120,7 @@ private struct ServerSection: View {
         } header: {
             Text("Servidor")
         } footer: {
-            Text("En local deja el código vacío. Para el servidor en internet, pon el código privado; se guarda en el Keychain.")
+            Text("Para la demo en internet, pon el código privado (se guarda en el Keychain). Con la API local de tu Mac, déjalo vacío.")
         }
     }
 }
