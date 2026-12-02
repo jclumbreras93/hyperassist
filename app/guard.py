@@ -1,13 +1,15 @@
 """Protecciones para exponer la demo en internet sin arriesgar la cuenta del proveedor de IA.
 
 Los usuarios de demostración son públicos (están en el repositorio), así que cualquiera podría
-usar la API. Tres frenos, todos configurables por variables de entorno:
+usar la API. Primero, un código de acceso privado: sin él no se entra aunque se conozcan los
+usuarios de demo. Además, frenos de gasto por si el código se filtrara:
 
 - Límite de peticiones por IP y minuto en los endpoints que llaman al modelo.
 - Tope de gasto diario en USD, calculado con el coste real registrado en `llm_requests`.
 - Modo demo pública: desactiva los endpoints de administración que borran o reindexan datos.
 """
 
+import hmac
 import time
 from collections import defaultdict, deque
 from datetime import UTC, datetime
@@ -18,6 +20,14 @@ from sqlalchemy.engine import Engine
 from app import db
 
 BLOQUEADOS_EN_DEMO = ("/admin/purgar", "/admin/ingest")
+RUTAS_SIN_CODIGO = ("/health",)   # la usa el hosting para saber si el servicio está vivo
+CABECERA_CODIGO = "X-Access-Code"
+MENSAJE_CODIGO = "Código de acceso no válido."
+
+
+def codigo_valido(esperado: str, recibido: str | None) -> bool:
+    """Comparación en tiempo constante para no dar pistas del código por el tiempo de respuesta."""
+    return bool(recibido) and hmac.compare_digest(esperado.encode(), recibido.encode())
 
 
 class RateLimiter:

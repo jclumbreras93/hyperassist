@@ -4,6 +4,7 @@ import Foundation
 enum APIError: LocalizedError, Equatable, Sendable {
     case invalidURL
     case unauthorized
+    case accessCode
     case forbidden
     case duplicate(String, documentId: Int?)
     case validation(String)
@@ -16,6 +17,7 @@ enum APIError: LocalizedError, Equatable, Sendable {
         switch self {
         case .invalidURL: "La dirección del servidor no es válida."
         case .unauthorized: "API key no válida. Revísala en Ajustes."
+        case .accessCode: "Código de acceso no válido. Revísalo en la pantalla de inicio."
         case .forbidden: "Tu rol no tiene acceso a esta función."
         case .duplicate(let msg, let id): id.map { "\(msg) (documento nº \($0))" } ?? msg
         case .validation(let msg): msg
@@ -38,13 +40,18 @@ struct UploadFile: Sendable {
 actor APIClient {
     private let baseURL: URL
     private let apiKey: String
+    private let accessCode: String
     private let session: URLSession
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
 
-    init(baseURL: URL, apiKey: String, session: URLSession = .shared) {
+    /// Cabecera del código de acceso privado del servidor (`app/guard.py`).
+    static let accessCodeHeader = "X-Access-Code"
+
+    init(baseURL: URL, apiKey: String, accessCode: String = "", session: URLSession = .shared) {
         self.baseURL = baseURL
         self.apiKey = apiKey
+        self.accessCode = accessCode
         self.session = session
         decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -107,6 +114,9 @@ actor APIClient {
         request.httpMethod = method
         request.timeoutInterval = 120  // el agente y la extracción pueden tardar
         request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
+        if !accessCode.isEmpty {
+            request.setValue(accessCode, forHTTPHeaderField: Self.accessCodeHeader)
+        }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         return request
     }
@@ -133,7 +143,7 @@ actor APIClient {
     static func mapError(status: Int, data: Data) -> APIError {
         let message = detailMessage(from: data)
         switch status {
-        case 401: return .unauthorized
+        case 401: return message?.hasPrefix("Código de acceso") == true ? .accessCode : .unauthorized
         case 403: return .forbidden
         case 409: return .duplicate(message ?? "Conflicto: el elemento ya existe o ya está resuelto.",
                                     documentId: detailDocumentId(from: data))

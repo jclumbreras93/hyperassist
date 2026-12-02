@@ -1,5 +1,6 @@
 # Despliegue en Render (plan gratuito, Frankfurt). En Render: New → Blueprint → este repositorio.
-# La clave de Mistral NO está aquí: Render la pide al crear el servicio y la guarda como secreto.
+# La clave de Mistral y el código de acceso NO están aquí: Render los pide al crear el servicio
+# y los guarda como secretos.
 services:
   - type: web
     name: hyperassist
@@ -13,7 +14,10 @@ services:
         value: mistral
       - key: LLM_API_KEY
         sync: false
-      # Frenos para exponerla en internet (ver app/guard.py)
+      # Sin este código el servidor rechaza todo (salvo /health), aunque se conozcan los usuarios de demo
+      - key: ACCESS_CODE
+        sync: false
+      # Frenos de gasto por si el código se filtrara (ver app/guard.py)
       - key: PUBLIC_DEMO
         value: "true"
       - key: DAILY_BUDGET_USD

@@ -50,3 +50,21 @@ def test_fichero_demasiado_grande(client, monkeypatch):
     r = client.post("/documentos", files={"fichero": ("f.txt", b"x" * 10, "text/plain")},
                     headers=headers("administracion"))
     assert r.status_code == 413
+
+
+def test_codigo_de_acceso_obligatorio(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "access_code", "codigo-de-prueba")
+    # sin código no se entra, aunque el usuario de demo sea válido
+    r = client.get("/me", headers=headers("tecnico"))
+    assert r.status_code == 401 and r.json()["detail"] == "Código de acceso no válido."
+    assert client.get("/me", headers={**headers("tecnico"), "X-Access-Code": "otro"}).status_code == 401
+    assert client.get("/docs").status_code == 401
+    assert client.get("/transparencia").status_code == 401
+    # con el código correcto, todo igual que antes
+    assert client.get("/me", headers={**headers("tecnico"), "X-Access-Code": "codigo-de-prueba"}).status_code == 200
+    # /health queda abierta para el hosting
+    assert client.get("/health").status_code == 200
+
+
+def test_sin_codigo_configurado_no_se_exige(client):
+    assert client.get("/me", headers=headers("tecnico")).status_code == 200

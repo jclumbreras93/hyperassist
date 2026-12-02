@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     top_k: int = 5
     prefetch_k: int = 20
     # Exposición pública (ver app/guard.py). 0 = sin límite, que es lo cómodo en local.
+    access_code: str = ""   # si se define, todo salvo /health exige la cabecera X-Access-Code
     public_demo: bool = False
     daily_budget_usd: float = 0.0
     rate_limit_per_minute: int = 0

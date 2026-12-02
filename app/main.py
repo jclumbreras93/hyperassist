@@ -13,7 +13,16 @@ from app.config import get_settings
 from app.documents.extraction import DocumentoIlegible, Extractor
 from app.documents.schemas import ResultadoDocumento
 from app.documents.service import DocumentoDuplicado, TareaNoValida, listar, procesar_documento, resolver_tarea
-from app.guard import BLOQUEADOS_EN_DEMO, RateLimiter, gasto_hoy_usd, ip_cliente
+from app.guard import (
+    BLOQUEADOS_EN_DEMO,
+    CABECERA_CODIGO,
+    MENSAJE_CODIGO,
+    RUTAS_SIN_CODIGO,
+    RateLimiter,
+    codigo_valido,
+    gasto_hoy_usd,
+    ip_cliente,
+)
 from app.llm.base import LLMError
 from app.llm.factory import build_provider, provider_location
 from app.llmops import store as llmops
@@ -90,9 +99,12 @@ AI_PATHS = ("/ask", "/agent/", "/documentos")
 
 @app.middleware("http")
 async def public_exposure_guard(request: Request, call_next):
-    """Frenos para la demo pública: endpoints bloqueados, límite por IP y tope de gasto diario."""
+    """Código de acceso privado y frenos de gasto: endpoints bloqueados, límite por IP y tope diario."""
     s = get_settings()
     path = request.url.path
+    if s.access_code and path not in RUTAS_SIN_CODIGO and not codigo_valido(
+            s.access_code, request.headers.get(CABECERA_CODIGO)):
+        return JSONResponse(status_code=401, content={"detail": MENSAJE_CODIGO})
     if s.public_demo and path.startswith(BLOQUEADOS_EN_DEMO):
         return JSONResponse(status_code=403, content={"detail": "Desactivado en la demo pública."})
     if request.method == "POST" and path.startswith(AI_PATHS):

@@ -291,12 +291,15 @@ Análisis completo: [docs/cumplimiento-rgpd-ai-act.md](docs/cumplimiento-rgpd-ai
 | GET | `/metrics/degradacion` | dirección | Alertas de degradación (latencia, coste, errores, RAG, evaluaciones) |
 | GET | `/admin/prompts` | dirección | Versiones de prompt activas y disponibles |
 
-## Demo pública (Render, plan gratuito)
+## Demo privada en internet (Render, plan gratuito)
 
 La API se despliega en Render desde `render.yaml` (Docker, Frankfurt, plan gratuito). Render solo despliega
 cuando el CI de GitHub está en verde, y el propio CI arranca el contenedor y lo prueba antes.
 
-Como los usuarios de demostración son públicos, la API se protege al exponerla (`app/guard.py`):
+Los usuarios de demostración son públicos, así que la API desplegada exige además un **código de acceso
+privado** (`ACCESS_CODE`, cabecera `X-Access-Code`): sin él responde 401 a todo salvo `/health`. El código
+solo existe como secreto en Render y en el Keychain del iPhone. Por si se filtrara, hay frenos de gasto
+(`app/guard.py`):
 
 | Freno | Variable | Valor en la demo |
 |---|---|---|

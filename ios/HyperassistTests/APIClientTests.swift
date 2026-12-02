@@ -39,11 +39,26 @@ final class StubURLProtocol: URLProtocol {
 
 @Suite("Cliente de la API", .serialized)
 struct APIClientTests {
-    private func makeClient() -> APIClient {
+    private func makeClient(accessCode: String = "") -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
         return APIClient(baseURL: URL(string: "http://localhost:8000")!, apiKey: "demo-tecnico",
-                         session: URLSession(configuration: config))
+                         accessCode: accessCode, session: URLSession(configuration: config))
+    }
+
+    @Test func enviaCodigoDeAccesoSoloSiExiste() async throws {
+        StubURLProtocol.handler = { _ in (200, Data(#"{"name":"Lucía","role":"tecnico"}"#.utf8)) }
+        _ = try await makeClient(accessCode: "codigo").me()
+        #expect(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "X-Access-Code") == "codigo")
+        _ = try await makeClient().me()
+        #expect(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "X-Access-Code") == nil)
+    }
+
+    @Test func distingueCodigoDeAccesoDeApiKey() async {
+        StubURLProtocol.handler = { _ in (401, Data(#"{"detail":"Código de acceso no válido."}"#.utf8)) }
+        await #expect(throws: APIError.accessCode) { try await makeClient().me() }
+        StubURLProtocol.handler = { _ in (401, Data(#"{"detail":"API key no válida"}"#.utf8)) }
+        await #expect(throws: APIError.unauthorized) { try await makeClient().me() }
     }
 
     @Test func enviaApiKeyYRuta() async throws {

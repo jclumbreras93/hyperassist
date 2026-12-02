@@ -13,11 +13,14 @@ final class Session {
 
     private static let serverKey = "hyperassist.serverURL"
     private static let keychainAccount = "apiKey"
+    private static let accessCodeAccount = "accessCode"
     static let defaultServer = "http://localhost:8000"
 
     private(set) var state: State = .loggedOut
     private(set) var client: APIClient?
     var serverURL: String
+    /// Código privado del servidor remoto. Vacío en local. Se guarda en el Keychain, nunca en UserDefaults.
+    var accessCode: String
     var errorMessage: String?
 
     var profile: UserProfile? {
@@ -29,6 +32,7 @@ final class Session {
 
     init() {
         serverURL = UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServer
+        accessCode = Keychain.read(account: Self.accessCodeAccount) ?? ""
     }
 
     /// Restaura la sesión guardada al abrir la app.
@@ -50,11 +54,17 @@ final class Session {
         }
         state = .loggingIn
         errorMessage = nil
-        let candidate = APIClient(baseURL: url, apiKey: trimmedKey)
+        let trimmedCode = accessCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = APIClient(baseURL: url, apiKey: trimmedKey, accessCode: trimmedCode)
         do {
             let profile = try await candidate.me()
             if persist {
                 try Keychain.save(trimmedKey, account: Self.keychainAccount)
+                if trimmedCode.isEmpty {
+                    Keychain.delete(account: Self.accessCodeAccount)
+                } else {
+                    try Keychain.save(trimmedCode, account: Self.accessCodeAccount)
+                }
                 UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
             }
             client = candidate

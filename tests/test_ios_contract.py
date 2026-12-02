@@ -112,3 +112,13 @@ def test_usuarios_demo_de_la_app_coinciden_con_el_backend():
                    "direccion": "direccion"}
     backend = yaml.safe_load((ROOT / "data/users.yaml").read_text(encoding="utf-8"))["users"]
     assert {k: swift_roles[r] for k, r in app_users.items()} == {u["api_key"]: u["role"] for u in backend}
+
+
+def test_codigo_de_acceso_coincide_con_el_servidor():
+    from app.guard import CABECERA_CODIGO, MENSAJE_CODIGO
+
+    swift = (ROOT / "ios" / "Hyperassist" / "Core" / "APIClient.swift").read_text(encoding="utf-8")
+    assert f'accessCodeHeader = "{CABECERA_CODIGO}"' in swift
+    # la app distingue el 401 del código del 401 de la API key por el principio del mensaje
+    prefijo = re.search(r'message\?\.hasPrefix\("([^"]+)"\)', swift).group(1)
+    assert MENSAJE_CODIGO.startswith(prefijo)

@@ -14,7 +14,7 @@ struct LoginView: View {
         NavigationStack {
             Form {
                 LoginHeader()
-                ServerSection(serverURL: $session.serverURL)
+                ServerSection(serverURL: $session.serverURL, accessCode: $session.accessCode)
                 userSection
                 loginSection
             }
@@ -104,6 +104,7 @@ private struct LoginHeader: View {
 
 private struct ServerSection: View {
     @Binding var serverURL: String
+    @Binding var accessCode: String
 
     var body: some View {
         Section {
@@ -112,10 +113,14 @@ private struct ServerSection: View {
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+            SecureField("Código de acceso (solo servidor remoto)", text: $accessCode)
+                .textContentType(.password)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
         } header: {
             Text("Servidor")
         } footer: {
-            Text("En el simulador sirve localhost. En un iPhone real usa la IP de tu Mac, p. ej. http://192.168.1.20:8000")
+            Text("En local deja el código vacío. Para el servidor en internet, pon el código privado; se guarda en el Keychain.")
         }
     }
 }
