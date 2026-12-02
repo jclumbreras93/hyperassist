@@ -1,0 +1,26 @@
+# Despliegue en Render (plan gratuito, Frankfurt). En Render: New → Blueprint → este repositorio.
+# La clave de Mistral NO está aquí: Render la pide al crear el servicio y la guarda como secreto.
+services:
+  - type: web
+    name: hyperassist
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass   # solo despliega si el CI de GitHub está en verde
+    envVars:
+      - key: LLM_PROVIDER
+        value: mistral
+      - key: LLM_API_KEY
+        sync: false
+      # Frenos para exponerla en internet (ver app/guard.py)
+      - key: PUBLIC_DEMO
+        value: "true"
+      - key: DAILY_BUDGET_USD
+        value: "0.50"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: MAX_UPLOAD_MB
+        value: "5"
+      - key: LOG_LEVEL
+        value: INFO

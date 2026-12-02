@@ -38,3 +38,15 @@ jobs:
       - uses: actions/checkout@v6
       - name: Build de la imagen
         run: docker build -t hyperassist:ci .
+      - name: Prueba de humo del contenedor (mismo arranque que en Render)
+        run: |
+          docker run -d --name api -p 9000:10000 -e PORT=10000 -e LLM_PROVIDER=fake -e EMBEDDING_DIM=256 \
+            -e PUBLIC_DEMO=true -e DAILY_BUDGET_USD=0.5 -e RATE_LIMIT_PER_MINUTE=10 hyperassist:ci
+          for i in $(seq 1 30); do curl -sf localhost:9000/health && break; sleep 2; done
+          curl -sf localhost:9000/health
+          curl -sf -X POST localhost:9000/ask -H 'X-API-Key: demo-tecnico' -H 'Content-Type: application/json' \
+            -d '{"question": "¿Qué IP lleva el volumen 1 del baño?"}' | grep -q answer
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:9000/admin/purgar -H 'X-API-Key: demo-direccion')" = 403
+      - name: Logs del contenedor si falla
+        if: failure()
+        run: docker logs api

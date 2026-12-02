@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.documents.extraction import DocumentoIlegible, Extractor
 from app.documents.schemas import ResultadoDocumento
 from app.documents.service import DocumentoDuplicado, TareaNoValida, listar, procesar_documento, resolver_tarea
+from app.guard import BLOQUEADOS_EN_DEMO, RateLimiter, gasto_hoy_usd, ip_cliente
 from app.llm.base import LLMError
 from app.llm.factory import build_provider, provider_location
 from app.llmops import store as llmops
@@ -49,6 +50,7 @@ async def lifespan(app: FastAPI):
     app.state.location = provider_location(s)
     app.state.store = VectorStore(s.qdrant_url, s.qdrant_api_key, s.collection, s.embedding_dim)
     await app.state.store.ensure_collection()
+    app.state.limiter = RateLimiter(s.rate_limit_per_minute)
     app.state.cache = None
     if s.cache_enabled:
         app.state.cache = SemanticCache(app.state.store.client, f"{s.collection}_cache", s.embedding_dim,
@@ -84,6 +86,24 @@ app = FastAPI(
 
 
 AI_PATHS = ("/ask", "/agent/", "/documentos")
+
+
+@app.middleware("http")
+async def public_exposure_guard(request: Request, call_next):
+    """Frenos para la demo pública: endpoints bloqueados, límite por IP y tope de gasto diario."""
+    s = get_settings()
+    path = request.url.path
+    if s.public_demo and path.startswith(BLOQUEADOS_EN_DEMO):
+        return JSONResponse(status_code=403, content={"detail": "Desactivado en la demo pública."})
+    if request.method == "POST" and path.startswith(AI_PATHS):
+        limiter = getattr(request.app.state, "limiter", None)
+        if limiter and not limiter.permitir(ip_cliente(request.headers, request.client and request.client.host)):
+            return JSONResponse(status_code=429, headers={"Retry-After": "60"},
+                                content={"detail": "Demasiadas peticiones. Espera un minuto."})
+        if s.daily_budget_usd > 0 and gasto_hoy_usd(request.app.state.engine) >= s.daily_budget_usd:
+            return JSONResponse(status_code=429, content={
+                "detail": "La demo ha alcanzado el gasto máximo de hoy. Vuelve a probar mañana."})
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -234,7 +254,10 @@ async def upload_document(
 ) -> ResultadoDocumento:
     """Sube una factura o un albarán de proveedor (PDF o .txt): extracción, validación y conciliación."""
     state = request.app.state
-    content = await fichero.read()
+    limite = get_settings().max_upload_mb * 1024 * 1024
+    content = await fichero.read(limite + 1)
+    if len(content) > limite:
+        raise HTTPException(413, f"El fichero supera {get_settings().max_upload_mb} MB.")
     try:
         result = await procesar_documento(state.engine, state.llm, state.extractor, content,
                                           fichero.filename or "documento", user, get_settings().ocr_enabled)

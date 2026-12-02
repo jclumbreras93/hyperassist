@@ -1,0 +1,17 @@
+# El plan gratuito de Render duerme el servicio tras 15 min sin tráfico y tarda ~1 min en despertar.
+# Este aviso cada 10 min lo mantiene despierto de 8:00 a 22:00 (hora peninsular). Por la noche se duerme
+# y no consume horas del plan. La URL va en la variable de repositorio DEMO_URL (no es un secreto).
+name: Mantener la demo despierta
+
+on:
+  schedule:
+    - cron: "*/10 6-21 * * *"   # UTC: cubre 8-22 h en invierno y 7-23 h en verano
+  workflow_dispatch:
+
+jobs:
+  ping:
+    if: vars.DEMO_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --retry 5 --retry-delay 15 --max-time 90 "${{ vars.DEMO_URL }}/health"

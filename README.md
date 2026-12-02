@@ -291,6 +291,24 @@ Análisis completo: [docs/cumplimiento-rgpd-ai-act.md](docs/cumplimiento-rgpd-ai
 | GET | `/metrics/degradacion` | dirección | Alertas de degradación (latencia, coste, errores, RAG, evaluaciones) |
 | GET | `/admin/prompts` | dirección | Versiones de prompt activas y disponibles |
 
+## Demo pública (Render, plan gratuito)
+
+La API se despliega en Render desde `render.yaml` (Docker, Frankfurt, plan gratuito). Render solo despliega
+cuando el CI de GitHub está en verde, y el propio CI arranca el contenedor y lo prueba antes.
+
+Como los usuarios de demostración son públicos, la API se protege al exponerla (`app/guard.py`):
+
+| Freno | Variable | Valor en la demo |
+|---|---|---|
+| Peticiones al modelo por IP y minuto | `RATE_LIMIT_PER_MINUTE` | 10 |
+| Gasto máximo diario (coste real registrado) | `DAILY_BUDGET_USD` | 0,50 $ |
+| Administración destructiva desactivada (`/admin/purgar`, `/admin/ingest`) | `PUBLIC_DEMO` | `true` |
+| Tamaño máximo de documento | `MAX_UPLOAD_MB` | 5 |
+
+En local todos están desactivados. La base de datos es efímera: cada reinicio deja la demo limpia.
+El plan gratuito duerme el servicio tras 15 minutos sin uso; `.github/workflows/mantener-despierta.yml`
+lo mantiene despierto en horario de día si se define la variable de repositorio `DEMO_URL`.
+
 ## Calidad
 
 ```bash

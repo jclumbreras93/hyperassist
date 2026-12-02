@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     chunk_overlap: int = 120
     top_k: int = 5
     prefetch_k: int = 20
+    # Exposición pública (ver app/guard.py). 0 = sin límite, que es lo cómodo en local.
+    public_demo: bool = False
+    daily_budget_usd: float = 0.0
+    rate_limit_per_minute: int = 0
+    max_upload_mb: int = 10
     auto_ingest: bool = True  # indexa data/docs al arrancar si la colección está vacía
 
     # --- Base de datos y agente --------------------------------------------
